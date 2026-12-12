@@ -136,98 +136,69 @@ extension AppSessionContactAndRelayTests {
     XCTAssertFalse(session.isRelayConnectionAlertMessage(deletionWarning))
   }
 
-  func testBackgroundClearsRuntimeRelayStateBeforeForegroundRebuild() async throws {
-    var startCount = 0
-    var testingOverrides = AppSession.TestingOverrides()
-    testingOverrides.disableNostrStartup = false
-    testingOverrides.skipNostrNetworkStartup = true
-    testingOverrides.onNostrStart = {
-      startCount += 1
+  private func bootWithRelay(onStart: @escaping () -> Void) async throws -> (AppSession, RelayEntity) {
+    var overrides = AppSession.TestingOverrides()
+    overrides.disableNostrStartup = false
+    overrides.skipNostrNetworkStartup = true
+    let started = expectation(description: "initial relay startup")
+    var initial = true
+    overrides.onNostrStart = {
+      if initial {
+        initial = false
+        started.fulfill()
+      } else {
+        onStart()
+      }
     }
-    let (session, container) = try makeSession(testingOverrides: testingOverrides)
+    let (session, container) = try makeSession(testingOverrides: overrides)
     try session.identityService.createNewIdentity()
-
     let relay = RelayEntity(url: "wss://relay.example.com")
     container.mainContext.insert(relay)
     try container.mainContext.save()
-
     await session.boot()
+    await fulfillment(of: [started], timeout: asyncExpectationTimeoutSeconds)
+    return (session, relay)
+  }
 
-    let initialStartupDeadline = Date(timeIntervalSinceNow: 0.2)
-    while startCount < 1, Date() < initialStartupDeadline {
-      try? await Task.sleep(for: .milliseconds(10))
-    }
-
-    XCTAssertEqual(startCount, 1)
-
+  func testBackgroundClearsRuntimeRelayStateBeforeForegroundRebuild() async throws {
+    let restarted = expectation(description: "relay restarted")
+    let (session, relay) = try await bootWithRelay { restarted.fulfill() }
     session.simulateRuntimeRelayStatusForTesting(relayURL: relay.url, status: .connected)
     XCTAssertEqual(session.relayStatus(for: relay), .connected)
-
     let sourceService = session.nostrService
     session.handleAppDidLeaveForeground()
     XCTAssertTrue(session.nostrService === sourceService)
     XCTAssertEqual(session.relayStatus(for: relay), .disconnected)
-
     session.handleAppDidBecomeActive()
-
-    let restartDeadline = Date(timeIntervalSinceNow: 0.2)
-    while startCount < 2, Date() < restartDeadline {
-      try? await Task.sleep(for: .milliseconds(10))
-    }
-
-    XCTAssertGreaterThanOrEqual(startCount, 2)
+    await fulfillment(of: [restarted], timeout: asyncExpectationTimeoutSeconds)
     XCTAssertEqual(session.relayStatus(for: relay), .disconnected)
   }
 
-  func testForegroundStartupOnlyStartsOncePerForegroundEntryWhenNoRelayBecomesHealthy()
-    async throws {
-    var startCount = 0
-    var testingOverrides = AppSession.TestingOverrides()
-    testingOverrides.disableNostrStartup = false
-    testingOverrides.skipNostrNetworkStartup = true
-    testingOverrides.onNostrStart = {
-      startCount += 1
+  func testForegroundStartupOnlyStartsOncePerForegroundEntryWhenNoRelayBecomesHealthy() async throws {
+    let resumed = expectation(description: "restart after background")
+    let duplicate = expectation(description: "unexpected extra startup")
+    duplicate.isInverted = true
+    var expectingResume = false
+    let (session, relay) = try await bootWithRelay {
+      if expectingResume {
+        expectingResume = false
+        resumed.fulfill()
+      } else {
+        duplicate.fulfill()
+      }
     }
-    let (session, container) = try makeSession(testingOverrides: testingOverrides)
-    try session.identityService.createNewIdentity()
-
-    let relay = RelayEntity(url: "wss://relay.example.com")
-    container.mainContext.insert(relay)
-    try container.mainContext.save()
-
-    await session.boot()
-
-    let startupDeadline = Date(timeIntervalSinceNow: 0.2)
-    while startCount < 1, Date() < startupDeadline {
-      try? await Task.sleep(for: .milliseconds(10))
-    }
-
-    XCTAssertEqual(startCount, 1)
     XCTAssertEqual(session.relayStatus(for: relay), .disconnected)
-
     session.handleAppDidBecomeActive()
-    try? await Task.sleep(for: .milliseconds(150))
-    XCTAssertEqual(startCount, 1)
-
+    await Task.yield()
     session.handleAppDidLeaveForeground()
-
-    let stableStartCount = startCount
-    try? await Task.sleep(for: .milliseconds(150))
-    XCTAssertEqual(startCount, stableStartCount)
-
+    await Task.yield()
+    expectingResume = true
     session.handleAppDidBecomeActive()
-
-    let resumedStartupDeadline = Date(timeIntervalSinceNow: 0.2)
-    while startCount == stableStartCount, Date() < resumedStartupDeadline {
-      try? await Task.sleep(for: .milliseconds(10))
-    }
-
-    XCTAssertEqual(startCount, stableStartCount + 1)
-    try? await Task.sleep(for: .milliseconds(150))
-    XCTAssertEqual(startCount, stableStartCount + 1)
+    await fulfillment(of: [resumed], timeout: asyncExpectationTimeoutSeconds)
+    await fulfillment(of: [duplicate], timeout: 0.15)
   }
 
-  func testPassiveOfflineToastDoesNotLoopAcrossForegroundRelayFlaps() throws {
+  private func sessionAfterOfflineToast() throws -> (AppSession, RelayEntity) {
     let (session, container) = try makeSession(passiveOfflineToastGraceInterval: 0.01)
     let relay = RelayEntity(url: "wss://relay.example.com")
     container.mainContext.insert(relay)
@@ -243,12 +214,18 @@ extension AppSessionContactAndRelayTests {
 
     let firstToastDeadline = Date(timeIntervalSinceNow: 0.2)
     while session.composeError != "you’re offline. waiting for a relay connection.",
-      Date() < firstToastDeadline {
+      Date() < firstToastDeadline
+    {
       RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
     }
 
     XCTAssertEqual(session.composeError, "you’re offline. waiting for a relay connection.")
 
+    return (session, relay)
+  }
+
+  func testPassiveOfflineToastDoesNotLoopAcrossForegroundRelayFlaps() throws {
+    let (session, relay) = try sessionAfterOfflineToast()
     session.composeError = nil
     session.simulateRuntimeRelayStatusForTesting(relayURL: relay.url, status: .connected)
     session.simulateRuntimeRelayStatusForTesting(
@@ -266,26 +243,7 @@ extension AppSessionContactAndRelayTests {
   }
 
   func testPassiveOfflineToastRearmsOnNextForegroundCycle() throws {
-    let (session, container) = try makeSession(passiveOfflineToastGraceInterval: 0.01)
-    let relay = RelayEntity(url: "wss://relay.example.com")
-    container.mainContext.insert(relay)
-    try container.mainContext.save()
-
-    session.beginForegroundCycle()
-    session.simulateRuntimeRelayStatusForTesting(relayURL: relay.url, status: .connected)
-    session.simulateRuntimeRelayStatusForTesting(
-      relayURL: relay.url,
-      status: .failed,
-      message: "relay dropped"
-    )
-
-    let firstToastDeadline = Date(timeIntervalSinceNow: 0.2)
-    while session.composeError != "you’re offline. waiting for a relay connection.",
-      Date() < firstToastDeadline {
-      RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
-    }
-    XCTAssertEqual(session.composeError, "you’re offline. waiting for a relay connection.")
-
+    let (session, relay) = try sessionAfterOfflineToast()
     session.composeError = nil
     session.beginForegroundCycle()
     session.simulateRuntimeRelayStatusForTesting(relayURL: relay.url, status: .connected)
@@ -297,7 +255,8 @@ extension AppSessionContactAndRelayTests {
 
     let secondToastDeadline = Date(timeIntervalSinceNow: 0.2)
     while session.composeError != "you’re offline. waiting for a relay connection.",
-      Date() < secondToastDeadline {
+      Date() < secondToastDeadline
+    {
       RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
     }
 
@@ -322,7 +281,8 @@ extension AppSessionContactAndRelayTests {
 
     let toastDeadline = Date(timeIntervalSinceNow: 0.2)
     while session.composeError != "you’re offline. waiting for a relay connection.",
-      Date() < toastDeadline {
+      Date() < toastDeadline
+    {
       RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
     }
 

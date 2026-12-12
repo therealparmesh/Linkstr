@@ -3,15 +3,7 @@ import XCTest
 @testable import linkstr
 
 @MainActor
-final class IdentityServiceTests: XCTestCase {
-  override func setUpWithError() throws {
-    try KeychainStore.shared.delete("nostr_nsec")
-  }
-
-  override func tearDownWithError() throws {
-    try KeychainStore.shared.delete("nostr_nsec")
-  }
-
+final class IdentityServiceTests: AppSessionTestCase {
   func testCreateRevealAndClearIdentityRoundTrip() throws {
     let service = IdentityService()
 

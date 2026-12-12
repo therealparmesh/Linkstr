@@ -14,11 +14,13 @@ class AppSessionTestCase: XCTestCase {
   private var modelContainers: [ModelContainer] = []
 
   override func setUpWithError() throws {
+    guard ProcessInfo.isTestHost else { throw CocoaError(.fileWriteNoPermission) }
     try KeychainStore.shared.delete("nostr_nsec")
   }
 
   override func tearDownWithError() throws {
     modelContainers.removeAll()
+    guard ProcessInfo.isTestHost else { return }
     try KeychainStore.shared.delete("nostr_nsec")
     for suiteName in relaySettingsSuiteNames {
       UserDefaults(suiteName: suiteName)?.removePersistentDomain(forName: suiteName)
@@ -197,15 +199,19 @@ class AppSessionTestCase: XCTestCase {
   }
 
   func makeManagedThumbnailURL() -> URL {
-    ManagedLocalFileScope.shared.thumbnailFileURL(
+    let url = ManagedLocalFileScope.shared.thumbnailFileURL(
       for: "test-thumbnail-\(UUID().uuidString)",
       fileExtension: "png"
     )
+    addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+    return url
   }
 
   func makeManagedVideoURL() -> URL {
-    ManagedLocalFileScope.shared.videoDirectory
+    let url = ManagedLocalFileScope.shared.videoDirectory
       .appendingPathComponent("test-video-\(UUID().uuidString).mp4")
+    addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+    return url
   }
 
   func makeUnmanagedTempURL(prefix: String, fileExtension: String) -> URL {

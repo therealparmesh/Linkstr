@@ -265,7 +265,7 @@ final class AppBootstrapState: ObservableObject {
   ) throws -> ModelContainer {
     let configuration = ModelConfiguration(
       schema: schema,
-      isStoredInMemoryOnly: isStoredInMemoryOnly,
+      isStoredInMemoryOnly: isStoredInMemoryOnly || ProcessInfo.isTestHost,
       cloudKitDatabase: .none
     )
     return try ModelContainer(for: schema, configurations: [configuration])

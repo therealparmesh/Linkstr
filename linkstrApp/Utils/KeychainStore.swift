@@ -22,8 +22,14 @@ enum KeychainStoreError: Error, LocalizedError {
   }
 }
 
+extension ProcessInfo {
+  static let isTestHost = processInfo.environment["XCTestConfigurationFilePath"] != nil
+}
+
 final class KeychainStore {
-  static let shared = KeychainStore()
+  static let shared = KeychainStore(
+    service: ProcessInfo.isTestHost ? "com.parmscript.linkstr.tests" : "com.parmscript.linkstr"
+  )
 
   private let service: String
   private let updateItem: (CFDictionary, CFDictionary) -> OSStatus
@@ -36,7 +42,7 @@ final class KeychainStore {
   #endif
 
   init(
-    service: String = "com.parmscript.linkstr",
+    service: String,
     updateItem: @escaping (CFDictionary, CFDictionary) -> OSStatus = SecItemUpdate,
     addItem: @escaping (CFDictionary, UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus = SecItemAdd
   ) {
@@ -80,7 +86,7 @@ final class KeychainStore {
 
     // Prefer synchronizable storage so encrypted backups + device migration can carry keychain
     // identity/local-data keys across phones when iCloud Keychain is available.
-    let syncStatus = add(data, for: key, synchronizable: true)
+    let syncStatus = ProcessInfo.isTestHost ? errSecNotAvailable : add(data, for: key, synchronizable: true)
     if syncStatus == errSecSuccess {
       clearFallback(for: key)
       return true
@@ -96,7 +102,8 @@ final class KeychainStore {
     if localStatus == errSecDuplicateItem { return false }
 
     if setFallbackIfRecoverable(localStatus, value: value, for: key)
-      || setFallbackIfRecoverable(syncStatus, value: value, for: key) {
+      || setFallbackIfRecoverable(syncStatus, value: value, for: key)
+    {
       return true
     }
 

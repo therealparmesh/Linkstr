@@ -5,17 +5,21 @@ import XCTest
 
 @MainActor
 final class AppSessionMutationTests: AppSessionTestCase {
-  func testCreateSessionPostAwaitingRelayTimesOutWhenRelayNeverConnects() async throws {
-    let (session, container) = try makeSession(disableNostrStartup: false)
+  private func makePostFixture(_ session: AppSession, in container: ModelContainer) throws -> SessionEntity {
     try session.identityService.createNewIdentity()
     let myPubkey = try XCTUnwrap(session.identityService.pubkeyHex)
     let peerPubkey = try TestKeyMaterialFactory.makePubkeyHex()
-    let sessionEntity = try insertSessionFixture(
+    return try insertSessionFixture(
       in: container.mainContext,
       ownerPubkey: myPubkey,
       createdByPubkey: myPubkey,
       memberPubkeys: [myPubkey, peerPubkey]
     )
+  }
+
+  func testCreateSessionPostAwaitingRelayTimesOutWhenRelayNeverConnects() async throws {
+    let (session, container) = try makeSession(disableNostrStartup: false)
+    let sessionEntity = try makePostFixture(session, in: container)
 
     container.mainContext.insert(RelayEntity(url: "wss://relay.example.com"))
     try container.mainContext.save()
@@ -66,52 +70,16 @@ final class AppSessionMutationTests: AppSessionTestCase {
   }
 
   func testCreateSessionPostAwaitingRelayWithReadOnlyRelaysShowsReadOnlyMessage() async throws {
-    let (session, container) = try makeSession(disableNostrStartup: false)
-    try session.identityService.createNewIdentity()
-    let myPubkey = try XCTUnwrap(session.identityService.pubkeyHex)
-    let peerPubkey = try TestKeyMaterialFactory.makePubkeyHex()
-    let sessionEntity = try insertSessionFixture(
-      in: container.mainContext,
-      ownerPubkey: myPubkey,
-      createdByPubkey: myPubkey,
-      memberPubkeys: [myPubkey, peerPubkey]
-    )
-
-    let relay = RelayEntity(url: "wss://relay.example.com")
-    container.mainContext.insert(relay)
-    try container.mainContext.save()
-    session.simulateRuntimeRelayStatusForTesting(relayURL: relay.url, status: .readOnly)
-
-    let didCreate = await session.createSessionPostAwaitingRelay(
-      url: "https://example.com/path",
-      note: nil,
-      session: sessionEntity,
-      timeoutSeconds: shortRelayMutationTimeoutSeconds,
-      pollIntervalSeconds: shortRelayMutationPollIntervalSeconds
-    )
-
-    XCTAssertFalse(didCreate)
-    XCTAssertEqual(
-      session.composeError,
-      "your connected relays are read-only. enable a writable relay to send."
-    )
-    XCTAssertTrue(try fetchMessages(in: container.mainContext).isEmpty)
+    try await assertReadOnlyRelayBlocksSend(hasConnectedRelays: nil)
   }
 
   func testCreateSessionPostAwaitingRelayWithLiveReadOnlyRelaysStillBlocksSend() async throws {
-    let (session, container) = try makeSession(
-      disableNostrStartup: false,
-      hasConnectedRelays: { true }
-    )
-    try session.identityService.createNewIdentity()
-    let myPubkey = try XCTUnwrap(session.identityService.pubkeyHex)
-    let peerPubkey = try TestKeyMaterialFactory.makePubkeyHex()
-    let sessionEntity = try insertSessionFixture(
-      in: container.mainContext,
-      ownerPubkey: myPubkey,
-      createdByPubkey: myPubkey,
-      memberPubkeys: [myPubkey, peerPubkey]
-    )
+    try await assertReadOnlyRelayBlocksSend(hasConnectedRelays: { true })
+  }
+
+  private func assertReadOnlyRelayBlocksSend(hasConnectedRelays: (() -> Bool)?) async throws {
+    let (session, container) = try makeSession(disableNostrStartup: false, hasConnectedRelays: hasConnectedRelays)
+    let sessionEntity = try makePostFixture(session, in: container)
 
     let relay = RelayEntity(url: "wss://relay.example.com")
     container.mainContext.insert(relay)
@@ -135,7 +103,8 @@ final class AppSessionMutationTests: AppSessionTestCase {
   }
 
   func testCreateSessionPostAwaitingRelayWithNoEnabledRelaysShowsNoEnabledRelaysMessage()
-    async throws {
+    async throws
+  {
     let (session, container) = try makeSession(disableNostrStartup: false)
     try session.identityService.createNewIdentity()
     await session.boot()
@@ -318,7 +287,9 @@ extension AppSessionMutationTests {
       var release: CheckedContinuation<Bool, Never>?
       let mutation = Task {
         await session.performFormMutation {
-          await withCheckedContinuation { release = $0; started.fulfill() }
+          await withCheckedContinuation {
+            release = $0; started.fulfill()
+          }
         }
       }
       await fulfillment(of: [started], timeout: asyncExpectationTimeoutSeconds)

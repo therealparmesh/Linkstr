@@ -58,7 +58,7 @@ struct MainTabView: View {
       tabs
     }
     .id(navigationID)
-    .onChange(of: session.pendingSessionNavigationRequest?.id, initial: true) { _, _ in
+    .onReceive(session.$pendingSessionNavigationRequest.receive(on: RunLoop.main)) { _ in
       navigateToPendingSessionIfNeeded()
     }
     .onChange(of: relaySettingsRequest) { _, request in

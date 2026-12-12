@@ -21,13 +21,15 @@ extension AppSession {
     return await reactionMutations.run(key: key) { [self] in
       guard !Task.isCancelled, identityService.pubkeyHex == owner, nostrService === sourceService else { return false }
       return await publishReaction(
-        emoji: emoji, storageID: storageID, timeoutSeconds: timeoutSeconds, pollIntervalSeconds: pollIntervalSeconds
+        emoji: emoji, storageID: storageID, reactionID: key,
+        timeoutSeconds: timeoutSeconds, pollIntervalSeconds: pollIntervalSeconds
       )
     }
   }
 
   private func publishReaction(
-    emoji: String, storageID: String, timeoutSeconds: TimeInterval, pollIntervalSeconds: TimeInterval
+    emoji: String, storageID: String, reactionID: String, timeoutSeconds: TimeInterval,
+    pollIntervalSeconds: TimeInterval
   ) async -> Bool {
     guard let owner = identityService.pubkeyHex else { return false }
     let sourceService = nostrService
@@ -38,7 +40,8 @@ extension AppSession {
       )
       try checkMutationContext(ownerPubkey: owner, sourceService: sourceService)
       guard let post = try messageStore.message(storageID: storageID),
-        let draft = try await makeReactionDraft(emoji: emoji, post: post) else { return false }
+        let draft = try await makeReactionDraft(emoji: emoji, post: post, reactionID: reactionID)
+      else { return false }
       try checkMutationContext(ownerPubkey: owner, sourceService: sourceService)
       guard try messageStore.message(storageID: storageID) != nil else { return false }
 
@@ -79,7 +82,9 @@ extension AppSession {
     }
   }
 
-  private func makeReactionDraft(emoji: String, post: SessionMessageEntity) async throws -> ReactionDraft? {
+  private func makeReactionDraft(
+    emoji: String, post: SessionMessageEntity, reactionID: String
+  ) async throws -> ReactionDraft? {
     let normalizedEmoji = emoji.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !normalizedEmoji.isEmpty else {
       composeError = "pick an emoji reaction."
@@ -94,13 +99,7 @@ extension AppSession {
       return nil
     }
 
-    let existingReactions = try messageStore.reactions(ownerPubkey: ownerPubkey, sessionID: post.conversationID)
-    let senderHash = LocalDataCrypto.shared.digestHex(keypair.publicKey.hex)
-    let existing = existingReactions.first { reaction in
-      reaction.postID == post.rootID
-        && reaction.emoji == normalizedEmoji
-        && reaction.senderMatchesHash(senderHash)
-    }
+    let existing = try messageStore.reaction(storageID: reactionID)
     let sessionID = post.conversationID
     let rootID = post.rootID
     let nextState = !(existing?.isActive ?? false)
@@ -109,9 +108,11 @@ extension AppSession {
       after: existing?.updatedAt, subject: "reaction", publicationOverridden: testingOverrides.sendPayload != nil
     )
     try checkMutationContext(ownerPubkey: ownerPubkey, sourceService: sourceService)
-    guard let recipientPubkeys = resolveOutboundRecipients(
-      sessionID: sessionID, ownerPubkey: ownerPubkey, senderPubkey: keypair.publicKey.hex
-    ) else { return nil }
+    guard
+      let recipientPubkeys = resolveOutboundRecipients(
+        sessionID: sessionID, ownerPubkey: ownerPubkey, senderPubkey: keypair.publicKey.hex
+      )
+    else { return nil }
     return ReactionDraft(
       payload: LinkstrPayload(
         conversationID: sessionID, rootID: rootID, kind: .reaction,
@@ -145,149 +146,4 @@ extension AppSession {
         eventID: eventID
       ))
   }
-}
-
-// MARK: - Vanish & Account Deletion Event
-
-extension AppSession {
-  func makeVanishEvent(relayURLs: [String], signedBy keypair: Keypair) throws -> NostrEvent {
-    let normalizedRelayURLs =
-      Array(
-        Set(
-          relayURLs.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-        )
-      )
-      .sorted()
-
-    let relayTags: [Tag]
-    if normalizedRelayURLs.isEmpty {
-      relayTags = try [customTag(name: "relay", value: "ALL_RELAYS")]
-    } else {
-      relayTags = try normalizedRelayURLs.map { try customTag(name: "relay", value: $0) }
-    }
-
-    return try NostrEvent.Builder<NostrEvent>(kind: .unknown(62))
-      .content("account deletion request")
-      .appendTags(contentsOf: relayTags)
-      .build(signedBy: keypair)
-  }
-
-  func customTag(name: String, value: String) throws -> Tag {
-    let rawTag = [name, value]
-    let data = try JSONEncoder().encode(rawTag)
-    return try JSONDecoder().decode(Tag.self, from: data)
-  }
-}
-
-// MARK: - Shared Publishing & Recipient Utilities
-
-extension AppSession {
-  func publishEventAwaitingRelayAcceptance(_ event: NostrEvent) async throws -> String {
-    if let publishRelayEventOverride = testingOverrides.publishRelayEvent {
-      return try await publishRelayEventOverride(event)
-    }
-    return try await nostrService.publishEventAwaitingRelayAcceptance(event)
-  }
-
-  func sendPayloadAwaitingRelayAcceptance(
-    payload: LinkstrPayload,
-    recipientPubkeyHexes: [String]
-  ) async throws -> SentPayloadReceipt {
-    if let sendPayloadOverride = testingOverrides.sendPayload {
-      guard !recipientPubkeyHexes.isEmpty else {
-        throw NostrServiceError.invalidPubkey
-      }
-      return try await sendPayloadOverride(payload, recipientPubkeyHexes)
-    }
-    return try await nostrService.sendAwaitingRelayAcceptance(
-      payload: payload,
-      toMany: recipientPubkeyHexes
-    )
-  }
-
-  func localSendReceipt(withRumorEventID rumorEventID: String) -> SentPayloadReceipt {
-    SentPayloadReceipt(rumorEventID: rumorEventID, publishedEventIDs: [])
-  }
-
-  func normalizedMemberPubkeys(fromNPubs memberNPubs: [String], myPubkey: String) -> [String] {
-    var members: [String] = []
-    if let normalizedMyPubkey = NostrValueNormalizer.normalizedPubkeyHex(myPubkey) {
-      members.append(normalizedMyPubkey)
-    }
-    for npub in memberNPubs {
-      guard
-        let memberPubkey = NostrValueNormalizer.normalizedPubkeyHex(
-          fromAnyPublicKeyString: npub)
-      else { continue }
-      members.append(memberPubkey)
-    }
-    return NostrValueNormalizer.dedupedNormalizedPubkeyHexes(members)
-  }
-
-  func activeMemberPubkeys(sessionID: String, ownerPubkey: String) throws -> [String] {
-    let members = try messageStore.members(
-      sessionID: sessionID,
-      ownerPubkey: ownerPubkey,
-      activeOnly: true
-    ).map(\.memberPubkey)
-    return NostrValueNormalizer.dedupedNormalizedPubkeyHexes(members)
-  }
-
-  func resolveOutboundRecipients(
-    sessionID: String,
-    ownerPubkey: String,
-    senderPubkey: String
-  ) -> [String]? {
-    do {
-      guard
-        try messageStore.isMemberActive(
-          sessionID: sessionID,
-          ownerPubkey: ownerPubkey,
-          memberPubkey: senderPubkey,
-          at: .now
-        )
-      else {
-        composeError = "you're no longer a member of this session."
-        return nil
-      }
-      let recipientPubkeys = try activeMemberPubkeys(
-        sessionID: sessionID,
-        ownerPubkey: ownerPubkey
-      )
-      guard recipientPubkeys.contains(senderPubkey) else {
-        composeError = "you're no longer a member of this session."
-        return nil
-      }
-      return recipientPubkeys
-    } catch {
-      composeError = error.localizedDescription
-      return nil
-    }
-  }
-
-  func resolveDeletionRecipients(
-    sessionID: String,
-    ownerPubkey: String,
-    senderPubkey: String
-  ) -> [String]? {
-    do {
-      let knownMemberPubkeys = try messageStore.members(
-        sessionID: sessionID,
-        ownerPubkey: ownerPubkey,
-        activeOnly: false
-      ).map(\.memberPubkey)
-      let recipientPubkeys = NostrValueNormalizer.dedupedNormalizedPubkeyHexes(
-        knownMemberPubkeys + [senderPubkey])
-      guard recipientPubkeys.contains(senderPubkey) else {
-        composeError = "this post is no longer associated with a valid session membership set."
-        return nil
-      }
-      return recipientPubkeys
-    } catch {
-      composeError = error.localizedDescription
-      return nil
-    }
-  }
-
 }

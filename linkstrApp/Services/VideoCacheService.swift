@@ -3,8 +3,8 @@ import Foundation
 struct ManagedStorageUsage: Equatable {
   let previewBytes: Int64
   let cachedMediaBytes: Int64
-
-  static let zero = ManagedStorageUsage(previewBytes: 0, cachedMediaBytes: 0)
+  let hasPreviews: Bool
+  let hasDownloads: Bool
 }
 
 enum LocalFileMetrics {
@@ -189,7 +189,8 @@ actor VideoCacheService {
   }
 
   private func cachedVideoEntriesSortedByLastAccess() -> [CachedVideoEntry] {
-    let contents = (try? fileManager.contentsOfDirectory(
+    let contents =
+      (try? fileManager.contentsOfDirectory(
         at: videoDirectory,
         includingPropertiesForKeys: [.contentModificationDateKey, .isDirectoryKey],
         options: [.skipsHiddenFiles]

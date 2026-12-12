@@ -4,18 +4,11 @@ import SwiftData
 // MARK: - SessionMessageStore Queries
 
 extension SessionMessageStore {
-  func reactions(ownerPubkey: String, sessionID: String? = nil) throws -> [SessionReactionEntity] {
-    if let sessionID {
-      let descriptor = FetchDescriptor<SessionReactionEntity>(
-        predicate: #Predicate { $0.ownerPubkey == ownerPubkey && $0.sessionID == sessionID }
-      )
-      return try modelContext.fetch(descriptor)
-    }
-
+  func reaction(storageID: String) throws -> SessionReactionEntity? {
     let descriptor = FetchDescriptor<SessionReactionEntity>(
-      predicate: #Predicate { $0.ownerPubkey == ownerPubkey }
+      predicate: #Predicate { $0.storageID == storageID }
     )
-    return try modelContext.fetch(descriptor)
+    return try modelContext.fetch(descriptor).first
   }
 
   func knownSessionTransportEventIDs(ownerPubkey: String, sessionID: String) throws -> [String] {
@@ -97,11 +90,7 @@ extension SessionMessageStore {
       emoji: normalizedEmoji,
       senderPubkey: normalizedSenderPubkey
     )
-    let descriptor = FetchDescriptor<SessionReactionEntity>(
-      predicate: #Predicate { $0.storageID == storageID }
-    )
-
-    if let existing = try modelContext.fetch(descriptor).first {
+    if let existing = try reaction(storageID: storageID) {
       guard
         NostrValueNormalizer.shouldApplyStateUpdate(
           currentUpdatedAt: existing.updatedAt,
@@ -134,7 +123,8 @@ extension SessionMessageStore {
   }
 
   func rootPost(ownerPubkey: String, sessionID: String, rootID: String) throws
-    -> SessionMessageEntity? {
+    -> SessionMessageEntity?
+  {
     let storageID = SessionMessageEntity.storageID(
       ownerPubkey: ownerPubkey,
       eventID: rootID
@@ -154,18 +144,21 @@ extension SessionMessageStore {
     let messages = try modelContext.fetch(descriptor)
 
     let myPubkeyHash = LocalDataCrypto.shared.digestHex(myPubkey)
-    try markRead(messages.filter {
-      $0.kind == .root && !$0.senderMatchesHash(myPubkeyHash) && $0.readAt == nil
-    }, at: .now)
+    try markRead(
+      messages.filter {
+        $0.kind == .root && !$0.senderMatchesHash(myPubkeyHash) && $0.readAt == nil
+      }, at: .now)
   }
 
   func markSessionRead(sessionID: String, ownerPubkey: String, at date: Date) throws -> Set<String> {
     let senderHash = LocalDataCrypto.shared.digestHex(ownerPubkey)
     let rootKind = SessionMessageKind.root.rawValue
-    let messages = try modelContext.fetch(FetchDescriptor<SessionMessageEntity>(predicate: #Predicate {
-      $0.ownerPubkey == ownerPubkey && $0.conversationID == sessionID
-        && $0.kindRaw == rootKind && $0.senderPubkeyHash != senderHash && $0.readAt == nil
-    }))
+    let messages = try modelContext.fetch(
+      FetchDescriptor<SessionMessageEntity>(
+        predicate: #Predicate {
+          $0.ownerPubkey == ownerPubkey && $0.conversationID == sessionID
+            && $0.kindRaw == rootKind && $0.senderPubkeyHash != senderHash && $0.readAt == nil
+        }))
     try markRead(messages, at: date)
     return Set(messages.map(\.rootID))
   }
@@ -269,7 +262,8 @@ extension SessionMessageStore {
   }
 
   func members(sessionID: String, ownerPubkey: String, activeOnly: Bool = true) throws
-    -> [SessionMemberEntity] {
+    -> [SessionMemberEntity]
+  {
     if activeOnly {
       let descriptor = FetchDescriptor<SessionMemberEntity>(
         predicate: #Predicate {

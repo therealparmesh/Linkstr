@@ -36,8 +36,7 @@ struct SettingsView: View {
   @State var isPresentingDeleteAccountConfirm = false
   @State private var isConfirmingAccountDeletion = false
   @State var isDeletingAccount = false
-  @State var clearableStorageBytes: Int64?
-  @State var clearableMetadataBytes: Int64?
+  @State var storageUsage: ManagedStorageUsage?
   @State var isRefreshingStorageUsage = false
   @State var storageUsageRefreshID = 0
 

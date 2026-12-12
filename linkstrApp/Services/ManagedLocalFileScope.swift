@@ -6,17 +6,25 @@ final class ManagedLocalFileScope {
 
   let thumbnailDirectory: URL
   let videoDirectory: URL
-  let hlsRegistry = HLSMediaRegistry()
+  let hlsRegistry = HLSMediaRegistry(
+    defaults: ProcessInfo.isTestHost ? UserDefaults(suiteName: "linkstr.tests")! : .standard
+  )
 
   private let fileManager = FileManager.default
 
+  private static let testRoot = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+
   private init() {
     let cachesBase =
-      fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first
-      ?? URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+      ProcessInfo.isTestHost
+      ? Self.testRoot
+      : fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first
+        ?? URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
     let supportBase =
-      fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-      ?? cachesBase
+      ProcessInfo.isTestHost
+      ? cachesBase
+      : fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        ?? cachesBase
 
     thumbnailDirectory =
       supportBase
@@ -26,6 +34,22 @@ final class ManagedLocalFileScope {
 
     createDirectoryIfNeeded(thumbnailDirectory)
     createDirectoryIfNeeded(videoDirectory)
+  }
+
+  enum Cache {
+    case previews, videos
+  }
+
+  func files(in cache: Cache) throws -> Set<URL> {
+    let directory = cache == .videos ? videoDirectory : thumbnailDirectory
+    createDirectoryIfNeeded(directory)
+    let contents = try fileManager.contentsOfDirectory(
+      at: directory, includingPropertiesForKeys: [.isSymbolicLinkKey], options: .skipsHiddenFiles
+    )
+    let files = try contents.filter { try $0.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true }
+    var urls = Set(files.map { $0.standardizedFileURL.resolvingSymlinksInPath() })
+    if cache == .videos { urls.formUnion(hlsRegistry.registeredURLs) }
+    return urls
   }
 
   func thumbnailFileURL(for identifier: String, fileExtension: String) -> URL {
@@ -55,7 +79,9 @@ final class ManagedLocalFileScope {
 
     if let package = hlsRegistry.registeredURLs.first(where: {
       $0.path == candidate.path || $0.lastPathComponent == candidate.lastPathComponent
-    }) { return package }
+    }) {
+      return package
+    }
 
     return rebasedManagedFileURL(forLegacyPath: candidate)
   }
@@ -70,7 +96,7 @@ final class ManagedLocalFileScope {
     }
 
     return roots.contains { rootPath in
-      candidatePath == rootPath || candidatePath.hasPrefix(rootPath + "/")
+      candidatePath.hasPrefix(rootPath + "/")
     }
   }
 

@@ -36,14 +36,24 @@ final class NotificationNavigationTests: AppSessionTestCase {
       (["conversation_id": 42], nil),
       (["conversation_id": " \n"], nil),
       (["conversation_id": " session "], [.session("session")]),
-      (["conversation_id": "session", "type": "new_post", "post_id": "ignored"],
-       [.session("session")]),
-      (["conversation_id": "session", "type": "new_emoji_reaction", "event_id": "reaction"],
-       [.session("session")]),
-      (["conversation_id": "session", "type": "new_emoji_reaction", "post_id": " "],
-       [.session("session")]),
-      (["conversation_id": "session", "type": "new_emoji_reaction", "post_id": " post ",
-        "event_id": "reaction"], [.session("session", scrollToPostID: "post")])
+      (
+        ["conversation_id": "session", "type": "new_post", "post_id": "ignored"],
+        [.session("session")]
+      ),
+      (
+        ["conversation_id": "session", "type": "new_emoji_reaction", "event_id": "reaction"],
+        [.session("session")]
+      ),
+      (
+        ["conversation_id": "session", "type": "new_emoji_reaction", "post_id": " "],
+        [.session("session")]
+      ),
+      (
+        [
+          "conversation_id": "session", "type": "new_emoji_reaction", "post_id": " post ",
+          "event_id": "reaction"
+        ], [.session("session", scrollToPostID: "post")]
+      )
     ]
     for (payload, expected) in cases {
       XCTAssertEqual(SessionNavigationRequest(notification: payload)?.path, expected)
@@ -94,7 +104,6 @@ final class NotificationNavigationTests: AppSessionTestCase {
     window.makeKeyAndVisible()
     defer {
       window.isHidden = true
-      window.rootViewController = nil
       previousKeyWindow?.makeKeyAndVisible()
     }
 
@@ -106,7 +115,10 @@ final class NotificationNavigationTests: AppSessionTestCase {
     await verifyNotificationDismissesCovers(deepLinks: deepLinks, notifications: notifications, host: host)
 
     notifications.enqueueNavigation(userInfo: reaction)
-    await waitUntil { notifications.pendingNavigation == nil }
+    await waitUntil {
+      notifications.pendingNavigation == nil && session.pendingSessionNavigationRequest == nil
+        && self.navigationController(in: host)?.viewControllers.count == 2
+    }
     let reactionStack = try XCTUnwrap(navigationController(in: host))
     notifications.enqueueNavigation(userInfo: reaction)
     await waitUntil {
@@ -117,8 +129,6 @@ final class NotificationNavigationTests: AppSessionTestCase {
     notifications.enqueueNavigation(userInfo: reaction)
     notifications.enqueueNavigation(userInfo: ["conversation_id": "other-session"])
     await waitUntil { notifications.pendingNavigation == nil && session.pendingSessionNavigationRequest == nil }
-    XCTAssertNil(session.pendingSessionNavigationRequest)
-    XCTAssertNil(notifications.pendingNavigation)
   }
 
   private func verifyNotificationDismissesCovers(
@@ -202,7 +212,6 @@ final class NotificationNavigationTests: AppSessionTestCase {
     window.makeKeyAndVisible()
     defer {
       window.isHidden = true
-      window.rootViewController = nil
       previousKeyWindow?.makeKeyAndVisible()
     }
 
@@ -214,10 +223,11 @@ final class NotificationNavigationTests: AppSessionTestCase {
     in context: ModelContext, owner: String, host: UIViewController
   ) async throws {
     for index in 0..<40 {
-      context.insert(try SessionMessageEntity(
-        eventID: "filler-\(index)", ownerPubkey: owner, conversationID: "session", rootID: "filler-\(index)",
-        kind: .root, senderPubkey: owner, url: nil, note: nil, timestamp: .now, linkType: .generic
-      ))
+      context.insert(
+        try SessionMessageEntity(
+          eventID: "filler-\(index)", ownerPubkey: owner, conversationID: "session", rootID: "filler-\(index)",
+          kind: .root, senderPubkey: owner, url: nil, note: nil, timestamp: .now, linkType: .generic
+        ))
     }
     let post = try SessionMessageEntity(
       eventID: "post", ownerPubkey: owner, conversationID: "session", rootID: "post",

@@ -7,42 +7,46 @@ extension SettingsView {
       title: "storage",
       footer: storageUsageHint
     ) {
-      Button(role: .destructive) {
-        UINotificationFeedbackGenerator().notificationOccurred(.warning)
+      Button {
         session.clearCachedMedia()
         refreshStorageUsage()
       } label: {
         LinkstrActionButtonLabel(title: "clear downloaded videos")
       }
-      .linkstrDestructiveButton()
+      .linkstrSecondaryButton()
+      .disabled(storageUsage?.hasDownloads == false || isRefreshingStorageUsage)
 
-      Button(role: .destructive) {
-        UINotificationFeedbackGenerator().notificationOccurred(.warning)
+      Button {
         session.clearCachedMetadata()
         refreshStorageUsage()
       } label: {
         LinkstrActionButtonLabel(title: "clear link previews")
       }
-      .linkstrDestructiveButton()
+      .linkstrSecondaryButton()
+      .disabled(storageUsage?.hasPreviews == false || isRefreshingStorageUsage)
     }
   }
 
   var storageUsageHint: String? {
-    if isRefreshingStorageUsage, clearableStorageBytes == nil, clearableMetadataBytes == nil {
+    if isRefreshingStorageUsage, storageUsage == nil {
       return "checking local storage…"
     }
+    guard let storageUsage else { return "couldn’t check storage. you can still clear the cache." }
     let segments = [
       storageUsageHintSegment(
         label: "downloaded videos",
-        clearableBytes: clearableStorageBytes
+        clearableBytes: storageUsage.cachedMediaBytes
       ),
       storageUsageHintSegment(
         label: "link previews",
-        clearableBytes: clearableMetadataBytes
+        clearableBytes: storageUsage.previewBytes
       )
     ]
     .compactMap { $0 }
-    guard !segments.isEmpty else { return "nothing to clear right now." }
+    guard !segments.isEmpty else {
+      return storageUsage.hasPreviews || storageUsage.hasDownloads
+        ? "you can clear saved titles and file references." : "nothing to clear right now."
+    }
     return segments.joined(separator: ". ") + "."
   }
 
@@ -78,8 +82,8 @@ extension SettingsView {
           if isNsecVisible {
             Button {
               guard !revealedNsec.isEmpty else { return }
-              UIPasteboard.general.string = revealedNsec
-              LinkstrToast.showSuccess("secret key copied")
+              UIPasteboard.general.copySecretKey(revealedNsec)
+              LinkstrToast.showSuccess("key copied for 1 minute")
             } label: {
               LinkstrActionButtonLabel(title: "copy secret key", systemImage: "doc.on.doc")
             }
@@ -186,13 +190,21 @@ extension SettingsView {
     isRefreshingStorageUsage = true
     let usage = await session.clearableStorageUsage()
     guard !Task.isCancelled else { return }
-    clearableStorageBytes = usage.cachedMediaBytes
-    clearableMetadataBytes = usage.previewBytes
+    storageUsage = usage
     isRefreshingStorageUsage = false
   }
 
   func hideSensitiveIdentityContent() {
     isNsecVisible = false
     revealedNsec = ""
+  }
+}
+
+extension UIPasteboard {
+  func copySecretKey(_ key: String) {
+    setItems(
+      [["public.utf8-plain-text": key]],
+      options: [.localOnly: true, .expirationDate: Date.now.addingTimeInterval(60)]
+    )
   }
 }

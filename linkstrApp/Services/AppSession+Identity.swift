@@ -26,7 +26,7 @@ extension AppSession {
   }
 
   var isRunningTests: Bool {
-    ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    ProcessInfo.isTestHost
   }
 
   var isProtectedDataCurrentlyAvailable: Bool {
@@ -87,7 +87,6 @@ extension AppSession {
       return disableNostrStartupOverride
     }
 
-    let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     if !isRunningTests { return false }
     return !isEnvironmentFlagEnabled("LINKSTR_ENABLE_NOSTR_IN_TESTS")
   }
@@ -97,7 +96,6 @@ extension AppSession {
   }
 
   func shouldFetchMetadataForCurrentProcess() -> Bool {
-    let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     if !isRunningTests { return true }
     return isEnvironmentFlagEnabled("LINKSTR_ENABLE_METADATA_IN_TESTS")
   }
@@ -112,6 +110,11 @@ extension AppSession {
 
 extension AppSession {
   func refreshIdentityState() {
+    if !hasIdentity, identityService.keypair != nil, !isRunningTests,
+      !isEnvironmentFlagEnabled("LINKSTR_SKIP_NOTIFICATION_PROMPT")
+    {
+      PushNotificationService.shared.registerForNotifications(requestPermission: true)
+    }
     if contactDiscovery.owner != identityService.pubkeyHex { contactDiscovery.reset() }
     hasIdentity = identityService.keypair != nil
     guard let ownerPubkey = identityService.pubkeyHex else {
@@ -208,14 +211,6 @@ extension AppSession {
     pendingCreatedAccountNsec = nil
   }
 
-  func handleIdentityCleared() {
-    resetPushSyncState()
-    refreshIdentityState()
-    resetFollowListStateInMemory()
-    resetRemoteProfileStateInMemory()
-    resetProfileMetadataStateInMemory()
-    profileNameErrorMessage = nil
-  }
 }
 
 // MARK: - Simulator Bootstrap

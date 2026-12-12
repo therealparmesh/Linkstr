@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-// MARK: - SessionMessageStore Deletions & Storage
+// MARK: - SessionMessageStore Deletions
 
 extension SessionMessageStore {
   @discardableResult
@@ -230,101 +230,5 @@ extension SessionMessageStore {
     reactions.forEach(modelContext.delete)
     deletions.forEach(modelContext.delete)
     return storedFileURLs
-  }
-
-  func clearCachedMedia() throws {
-    try clearCachedMedia(messages: storageMessages())
-  }
-
-  func clearCachedMetadata() throws {
-    try clearCachedMetadata(messages: storageMessages())
-  }
-
-  func managedStorageUsage() async throws -> ManagedStorageUsage {
-    let messages = try storageMessages()
-    let previewPaths = Set(messages.compactMap(\.thumbnailURL))
-    let cachedMediaPaths = Set(messages.compactMap(\.cachedMediaPath))
-    return await Task.detached(priority: .utility) {
-      func totalBytes(for paths: Set<String>) -> Int64 {
-        let urls = Set(paths.compactMap { ManagedLocalFileScope.shared.managedFileURL(fromPath: $0) })
-        return urls.reduce(into: Int64(0)) { total, url in
-          total += LocalFileMetrics.allocatedSize(at: url)
-        }
-      }
-      return ManagedStorageUsage(
-        previewBytes: totalBytes(for: previewPaths),
-        cachedMediaBytes: totalBytes(for: cachedMediaPaths)
-      )
-    }.value
-  }
-
-  private func storageMessages() throws -> [SessionMessageEntity] {
-    return try modelContext.fetch(FetchDescriptor<SessionMessageEntity>())
-  }
-
-  func clearCachedMedia(messages: [SessionMessageEntity]) throws {
-    var didChange = false
-    var clearedMediaURLs = Set<URL>()
-    for message in messages {
-      if let cachedMediaURL = ManagedLocalFileScope.shared.managedFileURL(
-        fromPath: message.cachedMediaPath) {
-        clearedMediaURLs.insert(cachedMediaURL)
-      }
-
-      let hadCachedMedia =
-        message.cachedMediaPath != nil
-        || message.cachedMediaSourceURL != nil
-      guard hadCachedMedia else { continue }
-
-      message.cachedMediaPath = nil
-      message.cachedMediaSourceURL = nil
-      didChange = true
-    }
-    if didChange {
-      try modelContext.save()
-      removeManagedFiles(at: clearedMediaURLs)
-    }
-  }
-
-  private func clearCachedMetadata(messages: [SessionMessageEntity]) throws {
-    var didChange = false
-    var clearedThumbnailURLs = Set<URL>()
-    for message in messages {
-      let currentThumbnailPath = ManagedLocalFileScope.shared.normalizedManagedPath(
-        message.thumbnailURL)
-      let hadCachedMetadata = message.metadataTitle != nil || message.thumbnailURL != nil
-      guard hadCachedMetadata else { continue }
-
-      if let currentThumbnailPath {
-        clearedThumbnailURLs.insert(URL(fileURLWithPath: currentThumbnailPath))
-      }
-      try message.setMetadata(title: nil, thumbnailURL: nil)
-      didChange = true
-    }
-
-    if didChange {
-      try modelContext.save()
-      removeManagedFiles(at: clearedThumbnailURLs)
-    }
-  }
-
-  func managedStoredFileURLs(for messages: [SessionMessageEntity]) -> Set<URL> {
-    Set(
-      messages.flatMap { message in
-        [
-          ManagedLocalFileScope.shared.managedFileURL(fromPath: message.thumbnailURL),
-          ManagedLocalFileScope.shared.managedFileURL(fromPath: message.cachedMediaPath)
-        ].compactMap { $0 }
-      }
-    )
-  }
-
-  func removeManagedFiles(at fileURLs: Set<URL>) {
-    guard !fileURLs.isEmpty, let remainingMessages = try? storageMessages() else { return }
-    let retainedURLs = managedStoredFileURLs(for: remainingMessages)
-    for fileURL in fileURLs.subtracting(retainedURLs) {
-      ThumbnailImageCache.shared.removeImage(at: fileURL.path)
-      try? FileManager.default.removeItem(at: fileURL)
-    }
   }
 }

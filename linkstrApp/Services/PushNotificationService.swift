@@ -13,7 +13,22 @@ extension Notification.Name {
 final class PushNotificationService: NSObject, ObservableObject {
   static let shared = PushNotificationService()
 
+  private var registrationEnabled = false
   private(set) var deviceTokenHex: String?
+  private var tokenKey: String { "lastPushToken." + apnsEnvironment }
+
+  // Never register with a saved token. It is only for logout before APNs calls back.
+  func stopReceivingNotifications() -> String? {
+    guard !ProcessInfo.isTestHost else { return nil }
+    registrationEnabled = false
+    let token = deviceTokenHex ?? UserDefaults.standard.string(forKey: tokenKey)
+    UserDefaults.standard.removeObject(forKey: tokenKey)
+    deviceTokenHex = nil
+    pendingNavigation = nil
+    UIApplication.shared.unregisterForRemoteNotifications()
+    UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+    return token
+  }
 
   // Keep the latest tap until the app's root view is ready, including cold launch.
   @Published private(set) var pendingNavigation: SessionNavigationRequest?
@@ -55,12 +70,9 @@ final class PushNotificationService: NSObject, ObservableObject {
     default: return false
     }
     guard let postID = (userInfo[field] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-      !postID.isEmpty else { return false }
+      !postID.isEmpty
+    else { return false }
     return postIDs.contains(postID)
-  }
-
-  override init() {
-    super.init()
   }
 
   var apnsEnvironment: String {
@@ -75,54 +87,37 @@ final class PushNotificationService: NSObject, ObservableObject {
     UNUserNotificationCenter.current().delegate = self
   }
 
-  func requestAuthorizationIfNeeded() {
-    let center = UNUserNotificationCenter.current()
-    center.getNotificationSettings { settings in
+  func registerForNotifications(requestPermission: Bool) {
+    guard !ProcessInfo.isTestHost else { return }
+    registrationEnabled = true
+    Task {
+      let center = UNUserNotificationCenter.current()
+      let settings = await center.notificationSettings()
+      guard registrationEnabled else { return }
       switch settings.authorizationStatus {
       case .authorized, .provisional, .ephemeral:
-        self.registerForRemoteNotifications()
-      case .notDetermined:
-        center.requestAuthorization(options: [.alert, .badge, .sound]) { granted, _ in
-          guard granted else { return }
-          self.registerForRemoteNotifications()
-        }
-      case .denied:
         break
-      @unknown default:
-        break
+      case .notDetermined where requestPermission:
+        let granted = try? await center.requestAuthorization(options: [.alert, .badge, .sound])
+        guard granted == true, registrationEnabled else { return }
+      default:
+        return
       }
-    }
-  }
-
-  func refreshRegistrationIfAuthorized() {
-    let center = UNUserNotificationCenter.current()
-    center.getNotificationSettings { settings in
-      switch settings.authorizationStatus {
-      case .authorized, .provisional, .ephemeral:
-        self.registerForRemoteNotifications()
-      case .notDetermined, .denied:
-        break
-      @unknown default:
-        break
-      }
+      UIApplication.shared.registerForRemoteNotifications()
     }
   }
 
   func handleRegisteredDeviceToken(_ token: Data) {
+    guard registrationEnabled else { return }
     let nextTokenHex = token.map { String(format: "%02x", $0) }.joined()
     guard deviceTokenHex != nextTokenHex else { return }
     deviceTokenHex = nextTokenHex
+    if !ProcessInfo.isTestHost { UserDefaults.standard.set(nextTokenHex, forKey: tokenKey) }
     NotificationCenter.default.post(name: .linkstrPushDeviceTokenDidChange, object: nil)
   }
 
   func handleRegistrationFailure(_ error: Error) {
     NSLog("APNs registration failed: \(error.localizedDescription)")
-  }
-
-  private nonisolated func registerForRemoteNotifications() {
-    Task { @MainActor in
-      UIApplication.shared.registerForRemoteNotifications()
-    }
   }
 }
 

@@ -1,4 +1,5 @@
 import Foundation
+import NostrSDK
 
 // MARK: - Account Management
 
@@ -70,22 +71,26 @@ extension AppSession {
     }
   }
 
+  private func signOut() throws {
+    let keypair = identityService.keypair
+    try identityService.clearIdentity()
+    let token = PushNotificationService.shared.stopReceivingNotifications()
+    schedulePushDeviceUnregistration(deviceToken: token, keypair: keypair)
+    resetRuntimeSessionState()
+    refreshIdentityState()
+    profileNameErrorMessage = nil
+  }
+
   func logOut(clearLocalData: Bool) {
     guard !isRestoringBackup, restoreRecoveryError == nil else { return }
-    contactMutations.cancel()
     let ownerPubkey = identityService.pubkeyHex
-    let keypair = identityService.keypair
-    let deviceToken = PushNotificationService.shared.deviceTokenHex
-    schedulePushDeviceUnregistration(deviceToken: deviceToken, keypair: keypair)
-    resetRuntimeSessionState()
-
     do {
-      try identityService.clearIdentity()
+      try signOut()
+      contactMutations.cancel()
     } catch {
       composeError = error.localizedDescription
       return
     }
-    handleIdentityCleared()
 
     if let ownerPubkey, clearLocalData {
       do {
@@ -142,17 +147,12 @@ extension AppSession {
     }
 
     guard !Task.isCancelled, identityService.pubkeyHex == ownerPubkey else { return false }
-    let deviceToken = PushNotificationService.shared.deviceTokenHex
-    schedulePushDeviceUnregistration(deviceToken: deviceToken, keypair: keypair)
-    resetRuntimeSessionState()
-
     do {
-      try identityService.clearIdentity()
+      try signOut()
     } catch {
       composeError = error.localizedDescription
       return false
     }
-    handleIdentityCleared()
     do {
       try clearLocalAccountData(ownerPubkey: ownerPubkey)
     } catch {
@@ -240,7 +240,40 @@ extension AppSession {
     }
   }
 
-  func clearableStorageUsage() async -> ManagedStorageUsage {
-    (try? await messageStore.managedStorageUsage()) ?? .zero
+  func clearableStorageUsage() async -> ManagedStorageUsage? {
+    try? await messageStore.managedStorageUsage()
+  }
+}
+
+// MARK: - Vanish & Account Deletion Event
+
+extension AppSession {
+  func makeVanishEvent(relayURLs: [String], signedBy keypair: Keypair) throws -> NostrEvent {
+    let normalizedRelayURLs =
+      Array(
+        Set(
+          relayURLs.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        )
+      )
+      .sorted()
+
+    let relayTags: [Tag]
+    if normalizedRelayURLs.isEmpty {
+      relayTags = try [customTag(name: "relay", value: "ALL_RELAYS")]
+    } else {
+      relayTags = try normalizedRelayURLs.map { try customTag(name: "relay", value: $0) }
+    }
+
+    return try NostrEvent.Builder<NostrEvent>(kind: .unknown(62))
+      .content("account deletion request")
+      .appendTags(contentsOf: relayTags)
+      .build(signedBy: keypair)
+  }
+
+  func customTag(name: String, value: String) throws -> Tag {
+    let rawTag = [name, value]
+    let data = try JSONEncoder().encode(rawTag)
+    return try JSONDecoder().decode(Tag.self, from: data)
   }
 }

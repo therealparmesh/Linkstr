@@ -111,7 +111,7 @@ struct RootView: View {
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .tint(LinkstrTheme.accent)
-    .onChange(of: pushNotifications.pendingNavigation?.id, initial: true) { _, _ in
+    .onReceive(pushNotifications.$pendingNavigation.receive(on: RunLoop.main)) { _ in
       guard let request = pushNotifications.pendingNavigation else { return }
       deepLinkHandler.clearPendingRoutes()
       session.pendingSessionNavigationRequest = request

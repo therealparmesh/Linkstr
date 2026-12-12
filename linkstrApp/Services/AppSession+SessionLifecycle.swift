@@ -28,9 +28,6 @@ extension AppSession {
       maxAttempts: bootIdentityRetryAttemptCount,
       retryDelayNanoseconds: configuredIdentityRetryDelayNanoseconds
     )
-    if !isRunningTests && !isEnvironmentFlagEnabled("LINKSTR_SKIP_NOTIFICATION_PROMPT") {
-      PushNotificationService.shared.requestAuthorizationIfNeeded()
-    }
 
     #if targetEnvironment(simulator)
       if isEnvironmentFlagEnabled("LINKSTR_SIM_BOOTSTRAP") {
@@ -41,7 +38,6 @@ extension AppSession {
     #endif
 
     do {
-      bootStatusMessage = "preparing local data…"
       bootStatusMessage = "connecting relays…"
       try reloadRelayConfiguration()
       pruneRuntimeRelayStatusCache()
@@ -57,8 +53,8 @@ extension AppSession {
   func handleAppDidBecomeActive() {
     guard !isForeground else { return }
     beginForegroundCycle()
-    if !isRunningTests && !isEnvironmentFlagEnabled("LINKSTR_SKIP_NOTIFICATION_PROMPT") {
-      PushNotificationService.shared.refreshRegistrationIfAuthorized()
+    if hasIdentity && !isRunningTests && !isEnvironmentFlagEnabled("LINKSTR_SKIP_NOTIFICATION_PROMPT") {
+      PushNotificationService.shared.registerForNotifications(requestPermission: false)
     }
     guard didFinishBoot else { return }
     if identityService.keypair != nil {

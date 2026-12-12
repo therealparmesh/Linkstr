@@ -5,43 +5,39 @@ import XCTest
 @testable import linkstr
 
 extension AppSessionAccountAndStorageTests {
+  func testUnreferencedFilesAreCountedAndClearedByCategory() async throws {
+    let (session, _) = try makeSession()
+    let video = makeManagedVideoURL()
+    let thumbnail = makeManagedThumbnailURL()
+    let before = try await session.messageStore.managedStorageUsage()
+    try Data("draft".utf8).write(to: thumbnail)
+    try Data("clip".utf8).write(to: video)
+    let after = try await session.messageStore.managedStorageUsage()
+    XCTAssertEqual(after.previewBytes - before.previewBytes, 5)
+    XCTAssertEqual(after.cachedMediaBytes - before.cachedMediaBytes, 4)
+    try session.messageStore.clearCachedMedia()
+    XCTAssertFalse(FileManager.default.fileExists(atPath: video.path))
+    XCTAssertTrue(FileManager.default.fileExists(atPath: thumbnail.path))
+    try session.messageStore.clearCachedMetadata()
+    XCTAssertFalse(FileManager.default.fileExists(atPath: thumbnail.path))
+  }
+
   func testHandleProtectedDataAvailabilityRetriesIdentityLoad() async throws {
-    let keypair = try TestKeyMaterialFactory.makeKeypair()
-    var loadAttempts = 0
-    var shouldLoadIdentity = false
-    let (session, container) = try makeSession(
-      loadIdentity: { identityService in
-        defer { loadAttempts += 1 }
-        guard shouldLoadIdentity else {
-          return .missing
-        }
-        try? identityService.importNsec(keypair.privateKey.nsec)
-        return .loaded
-      },
-      identityRetryDelayNanoseconds: 0,
-      skipPersistedFollowListStateLoad: true
-    )
-    _ = container
-
-    await session.boot()
-    await session.nostrStartupTask?.value
-    XCTAssertFalse(session.hasIdentity)
-
-    shouldLoadIdentity = true
-    session.handleProtectedDataDidBecomeAvailable()
-    await session.nostrStartupTask?.value
-
-    XCTAssertTrue(session.hasIdentity)
-    XCTAssertGreaterThanOrEqual(loadAttempts, 2)
+    try await assertIdentityRecovery { $0.handleProtectedDataDidBecomeAvailable() }
   }
 
   func testHandleAppDidBecomeActiveRetriesIdentityLoad() async throws {
+    try await assertIdentityRecovery { session in
+      session.handleAppDidLeaveForeground()
+      session.handleAppDidBecomeActive()
+    }
+  }
+
+  private func assertIdentityRecovery(trigger: (AppSession) -> Void) async throws {
     let keypair = try TestKeyMaterialFactory.makeKeypair()
-    var loadAttempts = 0
     var shouldLoadIdentity = false
-    let (session, container) = try makeSession(
+    let (session, _) = try makeSession(
       loadIdentity: { identityService in
-        defer { loadAttempts += 1 }
         guard shouldLoadIdentity else {
           return .missing
         }
@@ -51,19 +47,17 @@ extension AppSessionAccountAndStorageTests {
       identityRetryDelayNanoseconds: 0,
       skipPersistedFollowListStateLoad: true
     )
-    _ = container
 
     await session.boot()
     await session.nostrStartupTask?.value
     XCTAssertFalse(session.hasIdentity)
 
-    session.handleAppDidLeaveForeground()
     shouldLoadIdentity = true
-    session.handleAppDidBecomeActive()
+    trigger(session)
     await session.nostrStartupTask?.value
 
     XCTAssertTrue(session.hasIdentity)
-    XCTAssertGreaterThanOrEqual(loadAttempts, 2)
+    XCTAssertEqual(session.identityService.pubkeyHex, keypair.publicKey.hex)
   }
 
   func testAppBootstrapFallsBackToRecoveryModeWhenPersistentStoreUnavailable() throws {

@@ -5,7 +5,7 @@ import XCTest
 @testable import linkstr
 
 extension AppSessionAccountAndStorageTests {
-  func testClearingPreviewsRemovesThumbnailOnlyMetadataWithoutDeletingUnmanagedFiles() throws {
+  func testClearingPreviewsRemovesThumbnailOnlyMetadataWithoutDeletingUnmanagedFiles() async throws {
     let (session, container) = try makeSession()
     try session.identityService.createNewIdentity()
     let owner = try XCTUnwrap(session.identityService.pubkeyHex)
@@ -20,7 +20,12 @@ extension AppSessionAccountAndStorageTests {
       container.mainContext.insert(post)
     }
     try container.mainContext.save()
+    let usage = await session.clearableStorageUsage()
+    XCTAssertEqual(usage?.previewBytes, 0)
+    XCTAssertEqual(usage?.hasPreviews, true)
     try session.messageStore.clearCachedMetadata()
+    let cleared = await session.clearableStorageUsage()
+    XCTAssertEqual(cleared?.hasPreviews, false)
     let posts = try fetchMessages(in: container.mainContext)
     XCTAssertEqual(posts.count, 2)
     XCTAssertTrue(posts.allSatisfy { $0.thumbnailURL == nil && $0.metadataTitle == nil })
@@ -37,7 +42,8 @@ extension AppSessionAccountAndStorageTests {
     let (session, container) = try makeSession()
     try session.identityService.createNewIdentity()
     let owner = try XCTUnwrap(session.identityService.pubkeyHex)
-    let videoURL = usesSystemLocation
+    let videoURL =
+      usesSystemLocation
       ? URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent(UUID().uuidString)
         .standardizedFileURL.resolvingSymlinksInPath()
       : makeManagedVideoURL()
@@ -161,7 +167,7 @@ extension AppSessionAccountAndStorageTests {
       cachedMediaURL: firstCachedMediaURL
     )
 
-    let clearableStorageBytes = await session.clearableStorageUsage().cachedMediaBytes
+    let clearableStorageBytes = await session.clearableStorageUsage()?.cachedMediaBytes
 
     XCTAssertEqual(clearableStorageBytes, Int64(firstVideoData.count + secondVideoData.count))
   }
@@ -201,7 +207,7 @@ extension AppSessionAccountAndStorageTests {
       cachedMediaURL: secondCachedMediaURL
     )
 
-    let clearableMetadataBytes = await session.clearableStorageUsage().previewBytes
+    let clearableMetadataBytes = await session.clearableStorageUsage()?.previewBytes
 
     XCTAssertEqual(
       clearableMetadataBytes,

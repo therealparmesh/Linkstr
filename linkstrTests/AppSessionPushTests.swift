@@ -110,6 +110,9 @@ final class AppSessionPushTests: AppSessionTestCase {
     XCTAssertEqual(capturedRequests.count, 1)
   }
 
+}
+
+extension AppSessionPushTests {
   func testRestoredArchiveReachesPushServiceBeforeSessionHistory() async throws {
     var updates: [PushArchiveState] = []
     let (session, container) = try makeSession(syncArchiveState: { updates.append($0) })
@@ -121,9 +124,11 @@ final class AppSessionPushTests: AppSessionTestCase {
         for: .archive(sessionID: "not-restored-yet", archived: true), keypair: keypair,
         createdAt: 100))
     await session.pushStateSyncTask?.value
-    XCTAssertEqual(updates, [
-      PushArchiveState(archivedConversationIDs: ["not-restored-yet"], knownConversationIDs: ["not-restored-yet"])
-    ])
+    XCTAssertEqual(
+      updates,
+      [
+        PushArchiveState(archivedConversationIDs: ["not-restored-yet"], knownConversationIDs: ["not-restored-yet"])
+      ])
     container.mainContext.insert(
       try SessionDeletionTombstoneEntity(
         ownerPubkey: keypair.publicKey.hex, sessionID: "not-restored-yet",
@@ -131,7 +136,8 @@ final class AppSessionPushTests: AppSessionTestCase {
     try container.mainContext.save()
     session.schedulePushStateSync()
     await session.pushStateSyncTask?.value
-    XCTAssertEqual(updates.last,
+    XCTAssertEqual(
+      updates.last,
       PushArchiveState(archivedConversationIDs: [], knownConversationIDs: ["not-restored-yet"]))
   }
 
@@ -158,10 +164,12 @@ final class AppSessionPushTests: AppSessionTestCase {
       await session.pushStateSyncTask?.value
       XCTAssertEqual(restored.isArchived, archived)
     }
-    XCTAssertEqual(updates, [
-      PushArchiveState(archivedConversationIDs: ["restored-session"], knownConversationIDs: ["restored-session"]),
-      PushArchiveState(archivedConversationIDs: [], knownConversationIDs: ["restored-session"])
-    ])
+    XCTAssertEqual(
+      updates,
+      [
+        PushArchiveState(archivedConversationIDs: ["restored-session"], knownConversationIDs: ["restored-session"]),
+        PushArchiveState(archivedConversationIDs: [], knownConversationIDs: ["restored-session"])
+      ])
   }
 
   func testPushSyncSerializesChangesDuringAnOutstandingRequest() async throws {
@@ -186,10 +194,12 @@ final class AppSessionPushTests: AppSessionTestCase {
     XCTAssertEqual(updates.count, 1)
     finish?.resume()
     await session.pushStateSyncTask?.value
-    XCTAssertEqual(updates, [
-      PushArchiveState(archivedConversationIDs: ["session"], knownConversationIDs: ["session"]),
-      PushArchiveState(archivedConversationIDs: [], knownConversationIDs: ["session"])
-    ])
+    XCTAssertEqual(
+      updates,
+      [
+        PushArchiveState(archivedConversationIDs: ["session"], knownConversationIDs: ["session"]),
+        PushArchiveState(archivedConversationIDs: [], knownConversationIDs: ["session"])
+      ])
   }
 
   func testAccountChangeCancelsRemainingPushBatchesAndKeepsTheNewAccountsState() async throws {
@@ -220,11 +230,13 @@ final class AppSessionPushTests: AppSessionTestCase {
     await oldTask?.value
     let newState = PushArchiveState(
       archivedConversationIDs: ["new-session"], knownConversationIDs: ["new-session"])
-    XCTAssertEqual(updates, [
-      PushArchiveState(
-        archivedConversationIDs: Array(oldIDs.prefix(200)), knownConversationIDs: Array(oldIDs.prefix(200))),
-      newState
-    ])
+    XCTAssertEqual(
+      updates,
+      [
+        PushArchiveState(
+          archivedConversationIDs: Array(oldIDs.prefix(200)), knownConversationIDs: Array(oldIDs.prefix(200))),
+        newState
+      ])
     XCTAssertEqual(session.lastSyncedPushArchiveState?.ownerPubkey, newAccount.publicKey.hex)
     XCTAssertEqual(session.lastSyncedPushArchiveState?.state, newState)
   }
@@ -260,7 +272,8 @@ final class AppSessionPushTests: AppSessionTestCase {
     let retried = updates.dropFirst(2)
     XCTAssertEqual(retried.flatMap(\.knownConversationIDs), ids)
     XCTAssertEqual(retried.flatMap(\.archivedConversationIDs), Array(ids.prefix(400)))
-    XCTAssertEqual(session.lastSyncedPushArchiveState?.state,
+    XCTAssertEqual(
+      session.lastSyncedPushArchiveState?.state,
       PushArchiveState(archivedConversationIDs: Array(ids.prefix(400)), knownConversationIDs: ids))
   }
 }
@@ -271,7 +284,9 @@ extension AppSessionPushTests {
     var finish: CheckedContinuation<Void, Never>?
     var order: [String] = []
     let (oldSession, _) = try makeSession(unregisterPushDevice: { _ in
-      await withCheckedContinuation { finish = $0; started.fulfill() }
+      await withCheckedContinuation {
+        finish = $0; started.fulfill()
+      }
       order.append("unregistered")
     })
     let (newSession, _) = try makeSession(registerPushDevice: { _ in order.append("registered") })

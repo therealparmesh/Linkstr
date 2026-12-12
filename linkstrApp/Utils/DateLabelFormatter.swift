@@ -53,11 +53,14 @@ enum DateLabelFormatter {
   }()
 
   static func listTimestamp(for date: Date, now: Date = .now, calendar: Calendar = .current)
-    -> String {
-    if calendar.isDateInToday(date) {
+    -> String
+  {
+    if calendar.isDate(date, inSameDayAs: now) {
       return timeFormatter.string(from: date)
     }
-    if calendar.isDateInYesterday(date) {
+    if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
+      calendar.isDate(date, inSameDayAs: yesterday)
+    {
       return "yesterday"
     }
     if calendar.isDate(date, equalTo: now, toGranularity: .weekOfYear) {
@@ -72,10 +75,12 @@ enum DateLabelFormatter {
   static func messageTimestamp(
     for date: Date, now: Date = .now, calendar: Calendar = .current
   ) -> String {
-    if calendar.isDateInToday(date) {
+    if calendar.isDate(date, inSameDayAs: now) {
       return timeFormatter.string(from: date)
     }
-    if calendar.isDateInYesterday(date) {
+    if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
+      calendar.isDate(date, inSameDayAs: yesterday)
+    {
       return "yesterday, \(timeFormatter.string(from: date))"
     }
     if calendar.isDate(date, equalTo: now, toGranularity: .weekOfYear) {

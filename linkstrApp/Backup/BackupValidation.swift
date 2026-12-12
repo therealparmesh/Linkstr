@@ -8,7 +8,8 @@ extension LinkstrBackup {
     guard let keypair = Keypair(nsec: nsec) else { throw IdentityError.invalidNsec }
     guard version <= 1 else { throw BackupError.newerVersion }
     guard version == 1, owner == keypair.publicKey.hex else { throw BackupError.invalidFile }
-    let count = sessions.count + posts.count + members.count + intervals.count + reactions.count
+    let count =
+      sessions.count + posts.count + members.count + intervals.count + reactions.count
       + deletions.count + contacts.count + follows.count + preferences.count
     guard count <= 250_000, settings.relays.count <= 100 else { throw BackupError.tooLarge }
     try unique(sessions.map(\.id))
@@ -45,7 +46,8 @@ extension LinkstrBackup {
     for post in posts {
       try publicKey(post.sender)
       try publicKey(post.receiver)
-      guard sessionIDs.contains(post.sessionID), LinkstrURLValidator.normalizedWebURL(from: post.url) == post.url
+      guard sessionIDs.contains(post.sessionID),
+        LinkstrURLValidator.validatedWebURL(from: post.url, allowLegacyCredentials: true)?.absoluteString == post.url
       else { throw BackupError.invalidFile }
       try unique(post.transportIDs)
       try validateNoteRevision(post)
@@ -77,7 +79,8 @@ extension LinkstrBackup {
     guard settings.customRelays || settings.relays.isEmpty else { throw BackupError.invalidFile }
     for relay in settings.relays {
       guard let url = URL(string: relay.url), ["ws", "wss"].contains(url.scheme?.lowercased()),
-        url.host?.isEmpty == false, url.user == nil, url.password == nil else { throw BackupError.invalidFile }
+        url.host?.isEmpty == false, url.user == nil, url.password == nil
+      else { throw BackupError.invalidFile }
     }
     if let tags = account?.followTags { _ = try JSONDecoder().decode([Tag].self, from: tags) }
     let identifiers = try preferences.map { record -> String in
@@ -94,7 +97,8 @@ extension LinkstrBackup {
 
   private func identifier(_ value: String) throws {
     guard !value.isEmpty, value.count <= 1_024,
-      value == value.trimmingCharacters(in: .whitespacesAndNewlines) else { throw BackupError.invalidFile }
+      value == value.trimmingCharacters(in: .whitespacesAndNewlines)
+    else { throw BackupError.invalidFile }
   }
 
   private func unique(_ values: [String]) throws {

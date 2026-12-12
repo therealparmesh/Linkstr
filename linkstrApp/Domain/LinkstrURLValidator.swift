@@ -6,7 +6,7 @@ enum LinkstrURLValidator {
     validatedWebURL(from: rawValue)?.absoluteString
   }
 
-  static func validatedWebURL(from rawValue: String) -> URL? {
+  static func validatedWebURL(from rawValue: String, allowLegacyCredentials: Bool = false) -> URL? {
     let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return nil }
     let candidate = candidateWebURLString(from: trimmed)
@@ -14,6 +14,8 @@ enum LinkstrURLValidator {
     guard let components = URLComponents(string: candidate),
       let scheme = components.scheme?.lowercased(),
       scheme == "http" || scheme == "https",
+      allowLegacyCredentials || (components.user == nil && components.password == nil),
+      components.port.map({ (1...65535).contains($0) }) ?? true,
       let canonicalURL = components.url,
       let canonicalHost = canonicalURL.host?.lowercased(),
       isCredibleWebHost(canonicalHost)
@@ -32,10 +34,6 @@ enum LinkstrURLValidator {
 
     if value.hasPrefix("//") {
       return "https:\(value)"
-    }
-
-    if value.contains("://") {
-      return value
     }
 
     if value.hasPrefix("[") {

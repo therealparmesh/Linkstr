@@ -200,6 +200,7 @@
 		DA642869ADFE45BADB3CC79E /* RelayHistoryPageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD4761C09E4EEDA98237836C /* RelayHistoryPageTests.swift */; };
 		DD58DDCD48366C5B3C4FC315 /* MediaURLFixtures+AliasStrategies.swift in Sources */ = {isa = PBXBuildFile; fileRef = 213E34306B5D740DA048D5A6 /* MediaURLFixtures+AliasStrategies.swift */; };
 		DDB1323E9731948BF20658FD /* DateLabelFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 063D7C9BFD3554835A4C6F7B /* DateLabelFormatter.swift */; };
+		DDCD303C31031B11C5EFC627 /* ContactStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FD5C4D4B4ABDD79460FC062 /* ContactStore.swift */; };
 		DF35F429AB619775A9C4128E /* NostrDMService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1BA1730FD8EA4DB2ED9EA2 /* NostrDMService.swift */; };
 		DF8D62B17EFEE3AA93E48059 /* AppSessionMutationTests+DeletePost.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACAA46A2913AE922D89A3994 /* AppSessionMutationTests+DeletePost.swift */; };
 		E11A7D13FCA161734A876307 /* NostrEventTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BE7BF1F9D3E74965ECD4164 /* NostrEventTestSupport.swift */; };
@@ -326,6 +327,7 @@
 		39A56F10BD8C1E55AEB7BF67 /* WatchLinkPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLinkPreview.swift; sourceTree = "<group>"; };
 		3B68F2188407841B5717044B /* AppSession+SessionDeletion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppSession+SessionDeletion.swift"; sourceTree = "<group>"; };
 		3C9CE54F24FB62108E94133E /* ThumbnailImageCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThumbnailImageCache.swift; sourceTree = "<group>"; };
+		3FD5C4D4B4ABDD79460FC062 /* ContactStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactStore.swift; sourceTree = "<group>"; };
 		40223E61B35138278927854E /* RelayStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RelayStore.swift; sourceTree = "<group>"; };
 		41E4AFD1DB73B1215D5A14B8 /* QRCodeGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRCodeGenerator.swift; sourceTree = "<group>"; };
 		420AE37C4ECCB38E5E61C5AF /* ShareComposerHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareComposerHelpers.swift; sourceTree = "<group>"; };
@@ -704,6 +706,7 @@
 				6AC320FB92DFC5F258D91C76 /* AsyncRequestCache.swift */,
 				CDFDB2077C791F1E370452C9 /* ContactDiscovery.swift */,
 				656487B408E2BFC81E8267DB /* ContactDiscovery+Subscriptions.swift */,
+				3FD5C4D4B4ABDD79460FC062 /* ContactStore.swift */,
 				7412317A8E3D9D82E9951CBE /* HLSDownloadManager.swift */,
 				5976E162FF8B2871FF2039E2 /* HLSMediaRegistry.swift */,
 				904C4B05CC46626ABA814DAC /* IdentityService.swift */,
@@ -1074,6 +1077,7 @@
 				496466B5A3D3B9531C9499E2 /* ContactEntity.swift in Sources */,
 				431978137CDB6F1CC1E77A8E /* ContactKeyParser.swift in Sources */,
 				EBFB0E46E1D6BFFF7B4176BE /* ContactPresentation.swift in Sources */,
+				DDCD303C31031B11C5EFC627 /* ContactStore.swift in Sources */,
 				57C6E5E021A8945DAD35270E /* ContactsView.swift in Sources */,
 				7D217CC5D3EEEBF7697BF8AB /* ConversationsView+PostViews.swift in Sources */,
 				D97B9F577ED422C23141FEFF /* ConversationsView+Sections.swift in Sources */,

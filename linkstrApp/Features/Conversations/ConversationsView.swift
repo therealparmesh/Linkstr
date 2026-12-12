@@ -221,15 +221,17 @@ private struct ConversationsContentView: View {
   @ViewBuilder
   private var content: some View {
     if !hasSessions {
-      LinkstrCenteredEmptyStateView(
-        title: "no sessions",
-        systemImage: "rectangle.stack.badge.plus",
-        description: "create a private session to share links with your people.",
-        actionTitle: "new session",
-        actionSystemImage: "plus",
-        action: createSession
-      )
-      .linkstrPageContentLayout(topPadding: LinkstrTheme.pinnedPageContentTopPadding)
+      LinkstrEmptyPage {
+        LinkstrCenteredEmptyStateView(
+          title: "no sessions",
+          systemImage: "rectangle.stack.badge.plus",
+          description: "create a private session to share links with your people.",
+          actionTitle: "new session",
+          actionSystemImage: "plus",
+          action: createSession
+        )
+        .linkstrPageContentLayout(topPadding: LinkstrTheme.pinnedPageContentTopPadding)
+      }
     } else {
       ScrollView {
         VStack(alignment: .leading, spacing: LinkstrTheme.listBlockSpacing) {

@@ -202,6 +202,7 @@
 		D97B9F577ED422C23141FEFF /* ConversationsView+Sections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DEA5A1C6C91FE7D8A2B7954 /* ConversationsView+Sections.swift */; };
 		D9EA34FE9CD4A3516227ED35 /* AppSession+Account.swift in Sources */ = {isa = PBXBuildFile; fileRef = E366184600DDC0F39858717A /* AppSession+Account.swift */; };
 		DA642869ADFE45BADB3CC79E /* RelayHistoryPageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD4761C09E4EEDA98237836C /* RelayHistoryPageTests.swift */; };
+		DC279B57F279CC1FC8109654 /* LinkstrEmptyState.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9AF46E6E776D59F4DA4DE2A /* LinkstrEmptyState.swift */; };
 		DD58DDCD48366C5B3C4FC315 /* MediaURLFixtures+AliasStrategies.swift in Sources */ = {isa = PBXBuildFile; fileRef = 213E34306B5D740DA048D5A6 /* MediaURLFixtures+AliasStrategies.swift */; };
 		DDB1323E9731948BF20658FD /* DateLabelFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 063D7C9BFD3554835A4C6F7B /* DateLabelFormatter.swift */; };
 		DDCD303C31031B11C5EFC627 /* ContactStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FD5C4D4B4ABDD79460FC062 /* ContactStore.swift */; };
@@ -451,6 +452,7 @@
 		B8B97E7A5FA8F1A10982E494 /* NostrEventValidationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NostrEventValidationTests.swift; sourceTree = "<group>"; };
 		B92D99F19E1D194BD68A4776 /* NewPostSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewPostSheet.swift; sourceTree = "<group>"; };
 		B9484B8148C6B6999662D248 /* AccountStateEntity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountStateEntity.swift; sourceTree = "<group>"; };
+		B9AF46E6E776D59F4DA4DE2A /* LinkstrEmptyState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkstrEmptyState.swift; sourceTree = "<group>"; };
 		BD2E799A003C96CDCB403838 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		BD4761C09E4EEDA98237836C /* RelayHistoryPageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RelayHistoryPageTests.swift; sourceTree = "<group>"; };
 		BF8B2BA6723DB9EA17B7D618 /* ContactsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactsView.swift; sourceTree = "<group>"; };
@@ -580,6 +582,7 @@
 				5B5DE4303E3776275C702572 /* LinkstrApp.swift */,
 				C0811C47F7ACC027AD660CF1 /* LinkstrAppearance.swift */,
 				92B9B3B4AFBD6E46C6062909 /* LinkstrConfirmationSheet.swift */,
+				B9AF46E6E776D59F4DA4DE2A /* LinkstrEmptyState.swift */,
 				FFA210F3465E551A86331AC9 /* LinkstrErrorToast.swift */,
 				EA348E76C975146EA3A777A8 /* LinkstrTabHeader.swift */,
 				8656D4233266D4074559D533 /* LinkstrTheme.swift */,
@@ -1125,6 +1128,7 @@
 				05672CDC4F47088DE796B652 /* LinkstrContactIdentityView.swift in Sources */,
 				9E83ED5278784E3327FD3CD4 /* LinkstrDeepLinkCodec.swift in Sources */,
 				E58D6B24CEEAD66190BD3EC9 /* LinkstrEmojiPickerSheet.swift in Sources */,
+				DC279B57F279CC1FC8109654 /* LinkstrEmptyState.swift in Sources */,
 				20CAA06BDB9CE7ABBE56DC7D /* LinkstrErrorToast.swift in Sources */,
 				2192ABF7CE82A5252A33A415 /* LinkstrPayload.swift in Sources */,
 				714A4B2CCCA05D6E5FC2C8E7 /* LinkstrPostPreview.swift in Sources */,

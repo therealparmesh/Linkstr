@@ -71,28 +71,30 @@ struct ContactsView: View {
     let visibleContacts = ContactPresentation.filtered(orderedContacts, query: query)
 
     if orderedContacts.isEmpty {
-      VStack(spacing: 0) {
-        addedYouShortcut
-          .padding(.horizontal, LinkstrTheme.screenHorizontalPadding)
-          .padding(.top, LinkstrTheme.pinnedPageContentTopPadding)
+      LinkstrEmptyPage {
+        VStack(spacing: LinkstrTheme.sectionStackSpacing) {
+          addedYouShortcut
+            .padding(.horizontal, LinkstrTheme.screenHorizontalPadding)
+            .padding(.top, LinkstrTheme.pinnedPageContentTopPadding)
 
-        if nostrService.contactListLoadState == .unavailable {
-          retryState
-        } else if nostrService.contactListLoadState == .ready {
-          LinkstrCenteredEmptyStateView(
-            title: "no contacts",
-            systemImage: "person.2.slash",
-            description: "add people you want to share links with.",
-            actionTitle: "add contact",
-            actionSystemImage: "person.badge.plus",
-            action: addContact
-          )
-        } else {
-          LinkstrLoadingStateView(title: "loading contacts")
-            .frame(maxHeight: .infinity)
+          if nostrService.contactListLoadState == .unavailable {
+            retryState
+          } else if nostrService.contactListLoadState == .ready {
+            LinkstrCenteredEmptyStateView(
+              title: "no contacts",
+              systemImage: "person.2.slash",
+              description: "add people you want to share links with.",
+              actionTitle: "add contact",
+              actionSystemImage: "person.badge.plus",
+              action: addContact
+            )
+          } else {
+            LinkstrLoadingStateView(title: "loading contacts")
+              .frame(maxHeight: .infinity)
+          }
         }
+        .linkstrReadableContent()
       }
-      .linkstrReadableContent()
     } else {
       ScrollView {
         VStack(alignment: .leading, spacing: LinkstrTheme.listBlockSpacing) {
@@ -158,17 +160,35 @@ struct ContactsView: View {
       .accessibilityHint("view people who added you")
   }
 
+  @ViewBuilder
   private var retryState: some View {
+    if session.configuredRelays.contains(where: \.isEnabled) {
+      LinkstrCenteredEmptyStateView(
+        title: "couldn’t load contacts",
+        systemImage: "wifi.exclamationmark",
+        description: "check your connection and try again.",
+        actionTitle: "try again",
+        actionSystemImage: "arrow.clockwise",
+        action: {
+          session.startNostrIfPossible()
+          nostrService.refreshFollowList()
+        }
+      )
+    } else {
+      NoEnabledRelaysView()
+    }
+  }
+}
+
+struct NoEnabledRelaysView: View {
+  @Environment(LinkstrToastPresenter.self) private var presenter
+
+  var body: some View {
     LinkstrCenteredEmptyStateView(
-      title: "couldn’t load contacts",
-      systemImage: "wifi.exclamationmark",
-      description: "check your connection and try again.",
-      actionTitle: "try again",
-      actionSystemImage: "arrow.clockwise",
-      action: {
-        session.startNostrIfPossible()
-        nostrService.refreshFollowList()
-      }
+      title: "no relays enabled", systemImage: "antenna.radiowaves.left.and.right.slash",
+      description: "enable a relay to sync your contacts.",
+      actionTitle: "open relay settings", actionSystemImage: "gearshape",
+      action: { presenter.openRelaySettings() }
     )
   }
 }

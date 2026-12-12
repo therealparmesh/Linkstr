@@ -87,7 +87,11 @@ final class LinkstrToastPresenter {
   func dismiss(_ id: UUID, tapped: Bool = false) {
     guard let message, message.id == id else { return }
     self.message = nil
-    if tapped && message.opensRelaySettings { relaySettingsRequest = UUID() }
+    if tapped && message.opensRelaySettings { openRelaySettings() }
+  }
+
+  func openRelaySettings() {
+    relaySettingsRequest = UUID()
   }
 }
 

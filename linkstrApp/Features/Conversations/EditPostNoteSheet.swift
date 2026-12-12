@@ -34,7 +34,6 @@ struct EditPostNoteSheet: View {
         VStack(alignment: .leading, spacing: LinkstrTheme.sectionStackSpacing) {
           LinkstrInsetSection(title: "note", footer: noteFooter) {
             LinkstrNoteEditor(note: $draft, isDisabled: isSaving, focusedField: $focusedField, field: .note)
-              .id(Field.note)
             if !draft.isEmpty {
               Button {
                 draft = ""
@@ -45,6 +44,7 @@ struct EditPostNoteSheet: View {
               .disabled(isSaving)
             }
           }
+          .id(Field.note)
         }
         .linkstrPageContentLayout()
       }

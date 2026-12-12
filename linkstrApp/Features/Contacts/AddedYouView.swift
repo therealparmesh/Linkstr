@@ -50,7 +50,9 @@ struct AddedYouView: View {
       VStack(alignment: .leading, spacing: LinkstrTheme.listBlockSpacing) {
         LinkstrSearchField(prompt: "search people", text: $query)
           .focused($isEditingField)
-        if rows.isEmpty, discovery.loadState == .unavailable {
+        if rows.isEmpty, !session.configuredRelays.contains(where: \.isEnabled) {
+          NoEnabledRelaysView().frame(minHeight: 220)
+        } else if rows.isEmpty, discovery.loadState == .unavailable {
           LinkstrCenteredEmptyStateView(
             title: "couldn’t load people",
             systemImage: "wifi.exclamationmark",

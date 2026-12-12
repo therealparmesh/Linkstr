@@ -89,12 +89,11 @@ extension SessionPostsView {
           canDelete: post.senderPubkey == ownerPubkey,
           watchInsets: insets,
           isCovered: !showsWatch || isPaging || isPresentingMembers
-            || isPresentingNewPost || isPresentingDeleteConfirmation,
+            || isPresentingNewPost || postPendingDelete != nil,
           showsReactions: reactionShortcutPostID == post.rootID,
           delete: {
             guard !isDeletingPost else { return }
             postPendingDelete = post
-            isPresentingDeleteConfirmation = true
           }
         )
         .onAppear {

@@ -243,68 +243,6 @@ struct LinkstrSheetMutationFeedback {
   }
 }
 
-struct LinkstrCenteredEmptyStateView: View {
-  let title: String
-  let systemImage: String?
-  let description: String
-  var actionTitle: String?
-  var actionSystemImage: String?
-  var action: (() -> Void)?
-
-  init(
-    title: String,
-    systemImage: String?,
-    description: String,
-    actionTitle: String? = nil,
-    actionSystemImage: String? = nil,
-    action: (() -> Void)? = nil
-  ) {
-    self.title = title
-    self.systemImage = systemImage
-    self.description = description
-    self.actionTitle = actionTitle
-    self.actionSystemImage = actionSystemImage
-    self.action = action
-  }
-
-  var body: some View {
-    VStack(spacing: LinkstrTheme.rowSpacing) {
-      if let systemImage {
-        Circle()
-          .fill(LinkstrTheme.panelElevated)
-          .frame(width: 60, height: 60)
-          .overlay {
-            Image(systemName: systemImage)
-              .font(LinkstrTheme.font(.title2, weight: .semibold))
-              .foregroundStyle(LinkstrTheme.accent)
-          }
-          .accessibilityHidden(true)
-      }
-      Text(title)
-        .font(LinkstrTheme.font(.headline, weight: .semibold))
-        .foregroundStyle(LinkstrTheme.textPrimary)
-        .multilineTextAlignment(.center)
-
-      Text(description)
-        .font(LinkstrTheme.font(.footnote))
-        .foregroundStyle(LinkstrTheme.textSecondary)
-        .multilineTextAlignment(.center)
-        .padding(.horizontal, 28)
-
-      if let actionTitle, let action {
-        Button(action: action) {
-          LinkstrActionButtonLabel(title: actionTitle, systemImage: actionSystemImage)
-        }
-        .linkstrPrimaryButton()
-        .frame(maxWidth: 280)
-        .padding(.top, LinkstrTheme.metaSpacing)
-      }
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-    .padding(.horizontal, 24)
-  }
-}
-
 struct LinkstrReadOnlyBanner: View {
   var message: String = "you're no longer a member. this session is read-only."
 

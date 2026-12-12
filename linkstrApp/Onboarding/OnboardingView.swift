@@ -5,6 +5,7 @@ import SwiftUI
 #endif
 
 struct OnboardingView: View {
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @EnvironmentObject private var session: AppSession
   @FocusState private var isEditingField: Bool
   @State private var secretKey = ""
@@ -66,7 +67,11 @@ struct OnboardingView: View {
   private var signInAndCreateStep: some View {
     VStack(alignment: .leading, spacing: LinkstrTheme.listBlockSpacing) {
       LinkstrInsetSection(title: "sign in") {
-        HStack(spacing: LinkstrTheme.metaSpacing) {
+        let layout =
+          dynamicTypeSize.isAccessibilitySize
+          ? AnyLayout(VStackLayout(alignment: .leading, spacing: LinkstrTheme.metaSpacing))
+          : AnyLayout(HStackLayout(spacing: LinkstrTheme.metaSpacing))
+        layout {
           Group {
             if isSecretKeyVisible {
               TextField("secret key (nsec)", text: $secretKey, prompt: LinkstrTheme.placeholder("secret key (nsec)"))
@@ -85,17 +90,24 @@ struct OnboardingView: View {
           Button {
             isSecretKeyVisible.toggle()
           } label: {
-            Image(systemName: isSecretKeyVisible ? "eye.slash" : "eye")
-              .frame(
-                width: LinkstrTheme.minimumInteractiveDimension,
-                height: LinkstrTheme.minimumInteractiveDimension
-              )
-              .contentShape(Rectangle())
+            if dynamicTypeSize.isAccessibilitySize {
+              Label(isSecretKeyVisible ? "hide key" : "show key", systemImage: isSecretKeyVisible ? "eye.slash" : "eye")
+                .font(LinkstrTheme.font(.footnote))
+                .frame(minHeight: LinkstrTheme.minimumInteractiveDimension)
+            } else {
+              Image(systemName: isSecretKeyVisible ? "eye.slash" : "eye")
+                .frame(
+                  width: LinkstrTheme.minimumInteractiveDimension,
+                  height: LinkstrTheme.minimumInteractiveDimension
+                )
+                .contentShape(Rectangle())
+            }
           }
           .buttonStyle(.plain)
           .foregroundStyle(LinkstrTheme.textSecondary)
           .accessibilityLabel(isSecretKeyVisible ? "hide secret key" : "show secret key")
         }
+        .padding(.top, dynamicTypeSize.isAccessibilitySize ? LinkstrTheme.fieldVerticalPadding : 0)
         .padding(.leading, LinkstrTheme.fieldHorizontalPadding)
         .padding(.trailing, LinkstrTheme.metaSpacing)
         .frame(maxWidth: .infinity, minHeight: LinkstrTheme.minimumInteractiveDimension)
@@ -154,8 +166,8 @@ struct OnboardingView: View {
           .linkstrInputField()
 
         Button {
-          UIPasteboard.general.string = nsec
-          LinkstrToast.showSuccess("secret key copied")
+          UIPasteboard.general.copySecretKey(nsec)
+          LinkstrToast.showSuccess("key copied for 1 minute")
         } label: {
           LinkstrActionButtonLabel(title: "copy secret key", systemImage: "doc.on.doc")
         }

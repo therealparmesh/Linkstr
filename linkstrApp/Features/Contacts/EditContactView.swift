@@ -24,7 +24,7 @@ struct EditContactView: View {
           LinkstrInsetSection(title: "contact") {
             HStack(spacing: LinkstrTheme.rowSpacing) {
               LinkstrContactAvatar(name: identity.avatarName, size: LinkstrTheme.contactAvatarSize, seed: identity.npub)
-              LinkstrContactIdentityView(identity: identity, nameLineLimit: 2)
+              Text(identity.displayName).font(LinkstrTheme.font(.headline, weight: .semibold))
             }
           }
 

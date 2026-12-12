@@ -22,7 +22,6 @@ struct SessionPostsView: View {
   @State var isPresentingMembers = false
   @State var postPendingNoteEdit: SessionMessageEntity?
   @State var postPendingDelete: SessionMessageEntity?
-  @State var isPresentingDeleteConfirmation = false
   @State var isDeletingPost = false
   @State var hadResolvedSession = false
   @State var pendingScrollPostID: String?
@@ -146,7 +145,7 @@ struct SessionPostsView: View {
   @ViewBuilder
   private var timelineHeaderActions: some View {
     if !rootPosts.isEmpty {
-      LinkstrHeaderButton(title: "watch posts", icon: "play.rectangle") {
+      LinkstrHeaderButton(title: "open post viewer", icon: "play.rectangle") {
         if let post = Self.firstWatchPost(in: rootPosts, ownerPubkey: ownerPubkey) { showPost(post.rootID) }
       }
     }
@@ -183,6 +182,9 @@ struct SessionPostsView: View {
           actionSystemImage: "chevron.backward",
           action: { dismiss() }
         )
+        .linkstrPinnedPageHeader {
+          LinkstrPageHeader(title: "posts", backLabel: "back to sessions") { EmptyView() }
+        }
         .linkstrEdgeBack()
       }
     }
@@ -203,26 +205,21 @@ struct SessionPostsView: View {
     .sheet(item: $postPendingNoteEdit) { post in
       EditPostNoteSheet(post: post)
     }
-    .sheet(
-      isPresented: $isPresentingDeleteConfirmation, onDismiss: { postPendingDelete = nil },
-      content: {
-        LinkstrConfirmationSheet(
-          title: "delete post",
-          message: "linkstr sends a deletion request and removes this post from the session on this device.",
-          onConfirm: {
-            guard let postPendingDelete, !isDeletingPost else { return }
-            UINotificationFeedbackGenerator().notificationOccurred(.warning)
-            isDeletingPost = true
-            Task {
-              await session.deletePostAwaitingRelay(postPendingDelete)
-              await MainActor.run {
-                isDeletingPost = false
-              }
-            }
+    .sheet(item: $postPendingDelete) { post in
+      LinkstrConfirmationSheet(
+        title: "delete post",
+        message: "linkstr sends a deletion request and removes this post from the session on this device.",
+        onConfirm: {
+          guard !isDeletingPost else { return }
+          UINotificationFeedbackGenerator().notificationOccurred(.warning)
+          isDeletingPost = true
+          Task { @MainActor in
+            await session.deletePostAwaitingRelay(post)
+            isDeletingPost = false
           }
-        )
-      }
-    )
+        }
+      )
+    }
     .task(id: profileLookupPubkeys.stableTaskID) {
       session.requestRemoteProfilesIfNeeded(pubkeyHexes: profileLookupPubkeys)
     }
@@ -293,6 +290,5 @@ extension SessionPostsView {
     guard !isDeletingPost else { return }
     UINotificationFeedbackGenerator().notificationOccurred(.warning)
     postPendingDelete = post
-    isPresentingDeleteConfirmation = true
   }
 }

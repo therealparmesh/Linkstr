@@ -268,7 +268,6 @@ extension SessionPostsView {
     isPresentingMembers = false
     postPendingNoteEdit = nil
     postPendingDelete = nil
-    isPresentingDeleteConfirmation = false
     dismiss()
   }
 }

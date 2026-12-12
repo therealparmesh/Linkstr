@@ -30,11 +30,12 @@ struct LinkstrContactIdentityView: View {
           .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : nameLineLimit)
       }
 
-      Text(identity.showsNPubLine ? identity.npub : identity.displayName)
+      Text(keyLineLimit == nil ? identity.npub : LinkstrResolvedIdentity.shortenedNPub(identity.npub))
+        .accessibilityLabel(identity.npub)
         .typesettingLanguage(.init(languageCode: .unavailable))
         .font(identity.showsNPubLine ? npubFont : primaryFont)
         .foregroundStyle(identity.showsNPubLine ? npubColor : primaryColor)
-        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : keyLineLimit)
+        .lineLimit(keyLineLimit)
         .truncationMode(.middle)
         .fixedSize(horizontal: false, vertical: true)
         .textSelection(.enabled)

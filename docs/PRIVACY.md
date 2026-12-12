@@ -1,6 +1,6 @@
 # privacy policy
 
-Last updated: October 4, 2026
+Last updated: December 12, 2026
 
 ## Overview
 
@@ -14,7 +14,8 @@ linkstr does not run ads, analytics, or behavioral tracking.
 
 linkstr stores app data locally for the signed-in account, including:
 
-- Account keys in the device keychain.
+- Account keys in the device keychain. When you use the secret-key copy button, the clipboard item stays on this device and expires after 60 seconds.
+- The last APNs token is kept locally to request removal on logout, including before Apple returns a fresh token.
 - Contacts, including private aliases you save locally and cached public Nostr profile names.
 - Public follows and unfollows found on configured relays, stored separately for each account. Records include follower public keys, event timestamps, and event IDs so older results cannot undo newer changes.
 - Encrypted private-preference backup records, including pending uploads.
@@ -64,7 +65,7 @@ If you allow notifications, linkstr sends limited routing data to a developer-op
 
 The push service is used for notification routing, not message transport. Encrypted session content still travels through Nostr relays, not through the push service. Pending delivery jobs store the routing fields listed above until delivery, cancellation, or their 15-minute expiry. Push-dedupe records older than 30 days are removed when the service starts or handles a push request. Authentication nonces are retained for ten minutes to prevent replay across the full signed-request window.
 
-The push service does not store decrypted post text, reaction text, or session payload plaintext. Push banners use generic notification text. Historical relay restore does not replay old push notifications.
+The push service does not store decrypted posts or notes. Reaction banners can include the emoji. Historical relay restore does not replay old push notifications.
 
 ## What linkstr does not do
 
@@ -111,7 +112,7 @@ If an iOS system backup restores encrypted local app data without the matching l
 
 ## Third-party content and providers
 
-When you share or open links from third-party platforms such as TikTok, Instagram, Facebook, YouTube, X, or Rumble, those providers may receive standard network metadata such as your IP address, user agent, and request timing. Their own terms and privacy policies apply.
+When you share or open links from third-party platforms such as TikTok, Instagram, Facebook, YouTube, X, Telegram, or Rumble, those providers may receive standard network metadata such as your IP address, user agent, and request timing. Their own terms and privacy policies apply.
 
 Downloaded media from those providers is stored locally on your device only, unless you save it to Photos or a Files location via the share sheet.
 
@@ -121,7 +122,7 @@ Downloaded media from those providers is stored locally on your device only, unl
 - Exported backup files remain wherever you saved them until you delete them there. Logging out or deleting the account does not delete those files.
 - Media cache may also be removed automatically by cache eviction or iOS storage pressure.
 - Relay-side data retention depends on each relay operator.
-- APNs device tokens remain until you unregister, log out, switch the device to another account, or Apple permanently rejects the token. Removing a token cancels its pending deliveries; archiving a session cancels its pending deliveries for that account. Pending delivery jobs expire after 15 minutes. Archived conversation IDs are removed with the last registered token for a pubkey. Push-dedupe records older than 30 days are removed at the next service startup or push request.
+- Logout stops registration on the device and attempts to unregister the token from the service. This request may fail offline. The service removes registrations on successful unregistration, account reassignment or permanent APNs rejection. It also checks daily for registrations that have gone 90 days without renewal. Removing a token cancels its pending deliveries; archiving a session cancels its pending deliveries for that account. Pending delivery jobs expire after 15 minutes. Archived conversation IDs are removed with the last registered token for a pubkey. Push-dedupe records older than 30 days are removed at the next service startup or push request.
 - If you delete your account in linkstr and relays are available, the app can publish an empty follow list and a Nostr vanish request to enabled relays, but your `nsec` remains valid unless you discard it yourself.
 
 ## Your choices

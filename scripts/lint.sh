@@ -9,6 +9,7 @@ if ! command -v swiftlint &>/dev/null; then
 fi
 
 echo "▸ Linting Swift sources…"
+xcrun swift-format lint --strict --recursive linkstrApp linkstrShareExtension linkstrTests
 swiftlint --strict
 
 echo "✔ No lint violations"

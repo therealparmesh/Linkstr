@@ -100,7 +100,7 @@ linkstr is built around private sessions, not one-off direct messages. A session
 - Tap the plus in the sessions toolbar to create a session, or **new session** in the empty list.
 - Search covers session names and recent post text. A session row shows the sender's note or linked title when available, plus the source, timestamp, and unread count.
 - Group rows show up to three member initials. A session with one other member shows their initials, and a solo session shows a bookmark.
-- Opening a session shows the post list. Tap a row to view that post, or use **watch posts** to start at the newest unread post from another member, or the newest post when none are unread. Swipe in the viewer to move between posts. **mark all as read** is available beside the post count in the session list. If the final post disappears, the viewer returns to the empty list. Later arrivals stay in the list until you open them.
+- Opening a session shows the post list. Tap a row to view that post, or use **open post viewer** to start at the newest unread post from another member, or the newest post when none are unread. Swipe in the viewer to move between posts. **mark all as read** is available beside the post count in the session list. If the final post disappears, the viewer returns to the empty list. Later arrivals stay in the list until you open them.
 - Open **manage session** or **view members** in the post list. Notifications open the post list without playing a post.
 
 **Session creation:**
@@ -164,8 +164,8 @@ linkstr is built around private sessions, not one-off direct messages. A session
 - The keyboard return key advances from the link field into the note field.
 - Fields: session name (read-only), link (required), note (optional).
 - The link field supports paste and clear helpers rendered directly below the field in a compact control row. Paste replaces the entire field value.
-- Links without a scheme are normalized to `https://`. Shared `linkstr://open?url=…` links are unwrapped to the original web URL. Posts store only valid `http` or `https` URLs; other schemes are rejected.
-- A compact draft preview shows the source immediately, plus a title and thumbnail when available. Recognized media links show whether they can open in-app and whether saving may be available. The hint stays visible while editing and does not depend on loading the preview.
+- Links without a scheme are normalized to `https://`. Shared `linkstr://open?url=…` links are unwrapped to the original web URL. Posts store only valid `http` or `https` URLs; bare email addresses, URLs with credentials and other schemes are rejected.
+- A compact draft preview shows the source immediately, plus a title and thumbnail when available. Media hints describe the expected player. Playback and saving depend on what the provider makes available. The hint stays visible while editing and does not depend on loading the preview.
 - Note text is trimmed and persisted only when non-empty.
 
 **Watching posts:**
@@ -300,7 +300,8 @@ Stored decrypted history does not retain the original signed seals, so it cannot
 - Notification taps replace the current navigation stack and dismiss its sheets, including when the same session or post is already open. Cold-launch taps are retained through app startup; the latest tap wins.
 - Opening a post clears its delivered new-post and reaction alerts from Notification Center. Unrelated alerts and older reactions without a target post ID are left alone. Opening only the app or session list does not mark posts as read or clear their alerts.
 - Post details observe account- and post-scoped data so posts and reactions arriving after navigation appear without reopening the screen. Missing or deleted destinations show the existing unavailable state.
-- Push alerts use generic text; encrypted session content is fetched and decrypted on-device.
+- Reaction alerts can include the emoji. Alerts exclude post text and notes. Session content is fetched and decrypted on the device.
+- Logout stops local delivery and attempts to unregister the last token with the service. If the device is offline, server cleanup is best effort. Registrations expire after 90 days without renewal. Existing registrations get a full grace period on upgrade.
 
 ### Media and link behavior
 
@@ -332,7 +333,10 @@ URL classification drives playback mode: extraction, embed, or link fallback. Mo
 - TikTok videos
 - Instagram Reels and video posts (`/p/`, `/tv/`)
 - Facebook Reels and video posts
+- Public Telegram posts with a single video, such as [funnyvideos/931](https://t.me/funnyvideos/931)
 - Twitter/X statuses — only when provider metadata confirms video media is present
+
+Telegram accepts public message links on `t.me` and `telegram.me`, including `/s/channel/message`. Linkstr checks the widget’s message ID and uses a single unambiguous video source. Albums, text and photos use the official widget when available. Private, invitation and comment links remain ordinary links. Refreshing requests a fresh source. The original URL stays available.
 
 **Embed-only** (web player only, no extraction):
 
@@ -374,21 +378,22 @@ Non-video provider URLs (channel pages, profiles, etc.) fall back to open-in-bro
 
 #### Embed URLs
 
-| Provider  | Pattern                                                      |
-| --------- | ------------------------------------------------------------ |
-| TikTok    | `/player/v1/<id>`                                            |
-| Instagram | Mobile post or Reel URL with `?l=1`                          |
-| Facebook  | `/plugins/post.php` (Reels), official oEmbed player (videos) |
-| YouTube   | `/embed/<id>`                                                |
-| Rumble    | oEmbed iframe URL                                            |
-| Twitter/X | Official widget factory (`widgets.js` / `createTweet`)       |
+| Provider  | Pattern                                                                   |
+| --------- | ------------------------------------------------------------------------- |
+| TikTok    | `/player/v1/<id>`                                                         |
+| Instagram | Mobile post or Reel URL with `?l=1`                                       |
+| Facebook  | `/plugins/post.php` (Reels), official oEmbed player (videos)              |
+| YouTube   | `/embed/<id>`                                                             |
+| Rumble    | oEmbed iframe URL                                                         |
+| Telegram  | [Post Widget](https://core.telegram.org/widgets/post) for public messages |
+| Twitter/X | Official widget factory (`widgets.js` / `createTweet`)                    |
 
 Embedded web playback allows provider-element fullscreen when supported.
 
 #### Metadata
 
 - Title and thumbnail are fetched asynchronously for root posts.
-- Twitter/X, Instagram, TikTok, Facebook, and Rumble use provider-specific metadata paths before falling back to generic `LinkPresentation`.
+- Twitter/X, Instagram, TikTok, Facebook, Telegram, and Rumble use provider-specific metadata paths before falling back to generic `LinkPresentation`.
 - Missing metadata is retried when timeline rows come into view or a post becomes active in the watch view.
 - Resetting the account session cancels the active preview worker. Its late response cannot update posts or take over the new preview queue.
 - **refresh post** in the watch view’s top-right toolbar clears cached playback, reloads the media with local extraction first, and fetches fresh metadata. Refresh invalidates any older in-flight preview request; obsolete thumbnail writes are cancelled.
@@ -447,7 +452,7 @@ See [contact synchronization](docs/CONTACTS.md) for persistence and relay behavi
 - If the source app has not supplied its link after 15 seconds, the extension replaces the loading indicator with recovery guidance. A later link still restores the share actions; closing the extension ignores later results.
 - The share extension waits for iOS to confirm that linkstr opened. If opening fails, the link and actions stay available so you can retry or close the extension.
 - Sharing a linkstr post link back into the app or pasting it into either composer uses the original web URL, including its query and fragment. Invalid or nested deep links are rejected.
-- **new post** opens a full-screen share composer with the link prefilled, any surrounding text as the optional note, and a separate searchable active-session picker.
+- **new post** opens a draft with the link and any surrounding text or caption supplied on the same share item. One eligible session is selected automatically. With several, use the searchable picker. With none, create a session without losing the draft. Sharing requires confirmation.
 - If another link opens while a share is sending, the original send can finish without dismissing the newer composer or changing its navigation.
 - **save video** opens linkstr to cache supported video and offer Photos or Files as the destination. It checks the downloaded copy before export and retries once if that copy is unreadable. If no web link can be found, the extension explains what to share instead.
 - Shared deep links carry only the normalized web URL; title, thumbnail, and provider-specific preview text are fetched when the recipient opens the link.
@@ -470,7 +475,7 @@ See [contact synchronization](docs/CONTACTS.md) for persistence and relay behavi
 
 - SwiftData persistence is local-first and survives app relaunch.
 - Downloaded MP4 files live under `Library/Caches`. HLS packages remain at AVFoundation’s system-provided locations, with relative references retained for reuse after relaunch. Both participate in LRU eviction at approximately 1 GB. MP4 downloads recreate a missing cache directory; duplicate completed downloads reuse the existing file or package.
-- Settings → Storage can purge downloaded videos or clear hydrated metadata and thumbnails across all local accounts retained on the device. Thumbnail-only previews are cleared even without a title. File deletion follows a successful database save and is limited to managed files; shared files remain until no stored message references them.
+- Settings → Storage can purge downloaded videos or clear hydrated metadata and thumbnails across all local accounts retained on the device. This includes standalone downloads, registered HLS packages and orphaned files. Titles and thumbnails can be cleared independently of whether a local file is present. File deletion follows a successful database save and is limited to managed files; shared files remain until no stored message references them.
 
 **Scoping and encryption:**
 
@@ -579,7 +584,7 @@ Archive and export with `xcodebuild`, then [validate and upload the IPA with `al
 ./scripts/lint.sh
 ```
 
-Runs [SwiftLint](https://github.com/realm/SwiftLint) across the app, share extension,
+Runs Xcode’s swift-format with the project’s 120-column configuration and [SwiftLint](https://github.com/realm/SwiftLint) across the app, share extension,
 and test sources. Warnings and errors both fail the check. Third-party package sources are excluded.
 
 ### Run push-service tests only

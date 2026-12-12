@@ -2,15 +2,21 @@
 
 copy/paste-ready fields for app store connect.
 
-## what’s new in 1.6.2
+## what’s new in 1.6.8
+
+play videos from public Telegram posts, create a session while sharing a link, and clear saved previews and downloads more reliably.
+
+## previous release copy
+
+### what’s new in 1.6.2
 
 various bug fixes and improvements
 
-## what’s new in 1.6.1
+### what’s new in 1.6.1
 
 various bug fixes and improvements
 
-## what’s new in 1.6.0
+### what’s new in 1.6.0
 
 refreshed look and feel
 
@@ -46,7 +52,7 @@ built on nostr
 
 supported platforms
 
-- share links from TikTok, Instagram, Facebook, YouTube, X, Rumble, and other websites
+- share links from TikTok, Instagram, Facebook, YouTube, X, Telegram, Rumble, and other websites
 - playback and saving depend on the provider and the link
 
 use responsibly: only save or share content you have rights to use, and follow source platform terms.

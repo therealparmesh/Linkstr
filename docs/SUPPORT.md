@@ -1,6 +1,6 @@
 # linkstr support
 
-_Last updated: November 16, 2026_
+_Last updated: December 12, 2026_
 
 linkstr is a private link-sharing app built on [Nostr](https://nostr.com). You create or join private sessions, share links inside those sessions, and react with emoji. This page explains how to use the app.
 
@@ -12,7 +12,7 @@ linkstr is a private link-sharing app built on [Nostr](https://nostr.com). You c
 
 1. Open linkstr.
 2. Choose **create account** for a new account, import an existing secret key (`nsec`), or choose **restore backup** for a saved linkstr file.
-3. If you create a new account, copy the displayed `nsec` and store it somewhere safe.
+3. If you create a new account, copy the displayed `nsec` and store it somewhere safe. The copied key expires from the clipboard after one minute.
 4. Optionally set a public profile name.
 
 Your active account is stored in the device keychain. If you use iCloud Keychain, iOS may also sync that keychain item across your devices.
@@ -65,7 +65,7 @@ Submit profile name changes with the keyboard return key or the top-right **save
 
 ### Watch posts in a session
 
-Open a session to see all its posts. Tap a post to open the viewer, then swipe up for the next older post or down for the previous newer one. **back to posts** or a right swipe from the left edge returns to the post list at the scroll position you left. The video icon in the post list opens **watch posts**, starting at the newest unread post from another member, or the newest post when none are unread. Native video is centered in the viewer and preserves the full frame without cropping; tap **fit entire video** at the right of the playback bar with details collapsed to see the full frame above the controls. Choose **fill screen** to return to the immersive layout. Tap the rightmost ellipsis and choose **full screen** to watch without post details. This also gives the video more space at larger text sizes. The app uses portrait on iPhone, with upside-down portrait where the device supports it. iPad also supports landscape. Official video players fit between the post header and the post controls while keeping their aspect ratio. Use **open in browser** to open the original link.
+Open a session to see all its posts. Tap a post to open the viewer, then swipe up for the next older post or down for the previous newer one. **back to posts** or a right swipe from the left edge returns to the post list at the scroll position you left. The video icon in the post list opens **open post viewer**, starting at the newest unread post from another member, or the newest post when none are unread. Native video is centered in the viewer and preserves the full frame without cropping; tap **fit entire video** at the right of the playback bar with details collapsed to see the full frame above the controls. Choose **fill screen** to return to the immersive layout. Tap the rightmost ellipsis and choose **full screen** to watch without post details. This also gives the video more space at larger text sizes. The app uses portrait on iPhone, with upside-down portrait where the device supports it. iPad also supports landscape. Official video players fit between the post header and the post controls while keeping their aspect ratio. Use **open in browser** to open the original link.
 
 Use vertical swipes, including VoiceOver scroll actions, to move between posts. **mark all as read** is available beside the post count in the session list.
 
@@ -85,9 +85,11 @@ Tap an existing emoji to add or remove your reaction. ❤️ and 👀 suggestion
 4. Add a note if you like.
 5. Tap **done** if you are editing, then **share to session**.
 
-Regular web links are valid posts. HTTPS links to MP4, MOV, or M4V files can play directly. Playback and saving depend on the provider, link, and video format. Below the link, a small preview identifies the source. For supported links it also tells you whether the post is viewable in-app and whether videos can be saved. Tap **clear** to remove the link and keep your note.
+Regular web links are valid posts. HTTPS links to MP4, MOV, or M4V files can play directly. Playback and saving depend on the provider, link, and video format. Below the link, a small preview identifies the source. It also indicates how linkstr will try to play supported media. Tap **clear** to remove the link and keep your note.
 
 You can also paste a shared linkstr post link into the link field, or share it back into linkstr through the iOS share sheet. The new post uses the original web URL. If the share extension can’t find a web link, it tells you what to share instead.
+
+Choose a session or create one. If you only have one available session, it’s already selected. Check the destination and note before sending.
 
 If you share from another app while signed out, finish signing in with linkstr still open. The composer then opens with the shared link and any note.
 
@@ -139,7 +141,10 @@ linkstr accepts normal web URLs, but in-app playback is provider-dependent.
 - TikTok videos
 - Instagram Reels and video posts
 - Facebook Reels and video posts
+- Public Telegram posts with a single video, such as [funnyvideos/931](https://t.me/funnyvideos/931)
 - Twitter/X statuses — including text-only quote posts when the provider supplies the quoted video
+
+Public Telegram photos, text and albums use the Telegram widget when available. Private links and invitations open as regular links. If a post is unavailable, try **open in browser**.
 
 **Embed-only** (web player only, no local extraction):
 
@@ -192,9 +197,9 @@ Session content is end-to-end encrypted before it reaches relays. Only session m
 
 ### What goes through linkstr's push service?
 
-linkstr uses an APNs push service for iOS notifications. That service stores your APNs device token, your Nostr pubkey, archived conversation IDs used to suppress notifications for archived sessions, and lightweight push-dedupe bookkeeping so repeat requests do not queue the same event again. It saves pending delivery metadata and retries temporary failures for up to 15 minutes. Removing a device token or archiving a session cancels matching pending deliveries. Dedupe records older than 30 days are removed when the service starts or handles a push request. Device tokens are removed when you unregister, switch the device to another account, or Apple permanently rejects them. Archive state is removed with the last registered token for an account.
+linkstr uses an APNs push service for iOS notifications. That service stores your APNs device token, your Nostr pubkey, archived conversation IDs used to suppress notifications for archived sessions, and lightweight push-dedupe bookkeeping so repeat requests do not queue the same event again. It saves pending delivery metadata and retries temporary failures for up to 15 minutes. Removing a device token or archiving a session cancels matching pending deliveries. Dedupe records older than 30 days are removed when the service starts or handles a push request. Device tokens are removed when you unregister, switch the device to another account, or Apple permanently rejects them. Logout stops local delivery and requests removal. If that request fails, the service also checks daily for registrations that have gone 90 days without renewal. Archive state is removed with the last registered token for an account.
 
-Push alerts use generic text. Tapping a new-post or reaction alert opens the session's posts list without starting a video. Reaction alerts scroll to the reacted-to post once it arrives; older alerts without a target post ID simply open the list. If you start scrolling yourself, linkstr cancels any pending jump. This replaces the current screen even if you already have a post open. Missing or deleted target posts leave you in the list. Old push notifications are not replayed during historical restore.
+Reaction notifications can include the emoji. Alerts exclude notes and post text. Tapping a new-post or reaction alert opens the session's posts list without starting a video. Reaction alerts scroll to the reacted-to post once it arrives; older alerts without a target post ID simply open the list. If you start scrolling yourself, linkstr cancels any pending jump. This replaces the current screen even if you already have a post open. Missing or deleted target posts leave you in the list. Old push notifications are not replayed during historical restore.
 
 Opening a post clears its delivered new-post and reaction alerts from Notification Center, including when you open it manually. Alerts for other posts and older reactions without a target post ID stay there. Opening just the app or session list does not clear them. **mark all as read**, available beside the post count in the session list, marks the session’s saved incoming posts and clears their matching delivered alerts. It works offline, does not open or play posts, and leaves later arrivals unread.
 

@@ -1,30 +1,6 @@
 import SwiftUI
 import WebKit
 
-enum EmbeddedWebSource: Equatable {
-  case url(URL)
-  case html(document: String, baseURL: URL?)
-
-  static let fallbackMessage = "couldn’t load the official embed. open the original link in your browser."
-  static let fallbackCSS = """
-    .linkstr-embed-fallback {
-      box-sizing: border-box;
-      min-height: 220px;
-      display: grid;
-      place-items: center;
-      padding: 24px;
-      color: \(LinkstrTheme.secondaryTextCSS);
-      text-align: center;
-      font: -apple-system-body;
-    }
-    """
-
-  var usesManagedHTMLDocument: Bool {
-    if case .html = self { return true }
-    return false
-  }
-}
-
 private enum EmbeddedWebViewTimingDefaults {
   static let metricPollDelays: [TimeInterval] = [0.05, 0.2, 0.5, 1, 1.5]
 }
@@ -112,7 +88,8 @@ extension EmbeddedWebView {
       } else if isLoadingTikTokPlayer,
         message.frameInfo.securityOrigin.protocol == "https",
         message.frameInfo.securityOrigin.host == "www.tiktok.com",
-        let payload = message.body as? [String: Any], payload["tiktokPlayerFailure"] as? Bool == true {
+        let payload = message.body as? [String: Any], payload["tiktokPlayerFailure"] as? Bool == true
+      {
         onProviderFailure?()
       }
     }
@@ -124,7 +101,8 @@ extension EmbeddedWebView {
     ) {
       if isLoadingTikTokPlayer, response.isForMainFrame,
         let http = response.response as? HTTPURLResponse, http.url?.host == "www.tiktok.com",
-        http.statusCode == 429, http.expectedContentLength == 0 {
+        http.statusCode == 429, http.expectedContentLength == 0
+      {
         decisionHandler(.cancel)
         onLoadFailure?(.tiktokRateLimited)
       } else {
@@ -220,7 +198,8 @@ extension EmbeddedWebView {
     private func reportLoadFailure(_ error: Error) {
       let nsError = error as NSError
       if (error as? URLError)?.code == .cancelled
-        || (nsError.domain == "WebKitErrorDomain" && nsError.code == 102) {
+        || (nsError.domain == "WebKitErrorDomain" && nsError.code == 102)
+      {
         return
       }
       onLoadFailure?(.unavailable)
@@ -251,7 +230,7 @@ extension EmbeddedWebView {
           (() => {
             const root = document.documentElement;
             const body = document.body;
-            const embed = document.querySelector('#tweet-container, #facebook-container');
+            const embed = document.querySelector('#tweet-container, #facebook-container, #telegram-container');
             const height = embed ? Math.max(
               embed.scrollHeight, embed.offsetHeight, embed.clientHeight
             ) : Math.max(
@@ -275,6 +254,10 @@ extension EmbeddedWebView {
 
     private func applyMetrics(from payload: Any?) {
       guard let metrics = payload as? [String: Any] else { return }
+      if metrics["failed"] as? Bool == true {
+        onLoadFailure?(.unavailable)
+        return
+      }
       if let height = metrics["height"] as? CGFloat, height > 0, abs(height - lastReportedHeight) > 1 {
         lastReportedHeight = height
         onIntrinsicHeightChange?(height)
@@ -286,7 +269,8 @@ extension EmbeddedWebView {
       }
 
       if let hasRenderedPost = metrics["hasRenderedPost"] as? Bool,
-        hasRenderedPost != lastReportedRenderedPost {
+        hasRenderedPost != lastReportedRenderedPost
+      {
         lastReportedRenderedPost = hasRenderedPost
         onRenderedPostChange?(hasRenderedPost)
       }
@@ -363,7 +347,8 @@ extension EmbeddedWebView {
         host == "youtube.com"
           || host.hasSuffix(".youtube.com")
           || host == "youtube-nocookie.com"
-          || host.hasSuffix(".youtube-nocookie.com") {
+          || host.hasSuffix(".youtube-nocookie.com")
+      {
         let appIdentityURL = youtubeWebViewIdentityURL
         request.setValue(appIdentityURL.absoluteString, forHTTPHeaderField: "Referer")
         request.setValue(appIdentityURL.absoluteString, forHTTPHeaderField: "Origin")
@@ -392,7 +377,8 @@ extension EmbeddedWebView {
       .trimmingCharacters(in: .whitespacesAndNewlines)
       .lowercased(),
       !bundleID.isEmpty,
-      let url = URL(string: "https://\(bundleID)") {
+      let url = URL(string: "https://\(bundleID)")
+    {
       return url
     }
     return URL(string: "https://localhost")!

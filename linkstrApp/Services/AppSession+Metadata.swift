@@ -36,8 +36,10 @@ extension AppSession {
         _ = try await publishEventAwaitingRelayAcceptance(event)
       }
       try checkMutationContext(ownerPubkey: ownerPubkey, sourceService: sourceService)
-      guard event.id == latestAppliedProfileMetadataEventID
-        || shouldApplyOwnProfileMetadata(createdAt: event.createdDate, eventID: event.id) else {
+      guard
+        event.id == latestAppliedProfileMetadataEventID
+          || shouldApplyOwnProfileMetadata(createdAt: event.createdDate, eventID: event.id)
+      else {
         throw NostrServiceError.publishRejected("profile changed on another device. try again.")
       }
       try persistOwnProfileMetadataState(
@@ -48,12 +50,14 @@ extension AppSession {
       return true
     } catch MutationPreparationError.relayBlocked {
       guard identityService.pubkeyHex == ownerPubkey, nostrService === sourceService,
-        !Task.isCancelled else { return false }
+        !Task.isCancelled
+      else { return false }
       profileNameErrorMessage = composeError
       return false
     } catch {
       guard identityService.pubkeyHex == ownerPubkey, nostrService === sourceService,
-        !Task.isCancelled, !(error is CancellationError) else { return false }
+        !Task.isCancelled, !(error is CancellationError)
+      else { return false }
       profileNameErrorMessage = error.localizedDescription
       report(error: error)
       return false
@@ -103,7 +107,8 @@ extension AppSession {
     metadataRefreshTask = Task { @MainActor in
       var hasPendingSave = false
       while generation == metadataRefreshQueueGeneration,
-        pendingMetadataRefreshHead < pendingMetadataRefreshes.count {
+        pendingMetadataRefreshHead < pendingMetadataRefreshes.count
+      {
         let request = pendingMetadataRefreshes[pendingMetadataRefreshHead]
         pendingMetadataRefreshHead += 1
         activeMetadataRefreshStorageID = request.storageID
@@ -150,7 +155,8 @@ extension AppSession {
   }
 
   func refreshMetadata(for message: SessionMessageEntity, force: Bool = false) async throws
-    -> PostPreviewRefreshResult {
+    -> PostPreviewRefreshResult
+  {
     guard let url = message.url else { return .unavailable }
     guard force || needsMetadataRefresh(message) else {
       metadataRefreshRetryAfterByStorageID.removeValue(forKey: message.storageID)
@@ -166,7 +172,8 @@ extension AppSession {
       preview = await URLMetadataService.shared.fetchPreview(for: url)
     }
     guard !Task.isCancelled, identityService.pubkeyHex == owner,
-      let message = try messageStore.message(storageID: storageID) else { return .interrupted }
+      let message = try messageStore.message(storageID: storageID)
+    else { return .interrupted }
     defer { updateMetadataRefreshCooldown(for: message) }
     guard let preview else { return .unavailable }
 
@@ -214,7 +221,8 @@ extension AppSession {
       metadataRefreshRetryAfterByStorageID.count >= CacheLimits.maximumEntryCount,
       let earliestStorageID = metadataRefreshRetryAfterByStorageID.min(by: {
         $0.value < $1.value
-      })?.key {
+      })?.key
+    {
       metadataRefreshRetryAfterByStorageID.removeValue(forKey: earliestStorageID)
     }
 
@@ -239,6 +247,8 @@ extension AppSession {
     await URLCanonicalizationService.shared.invalidate(for: url)
 
     switch URLClassifier.classify(url) {
+    case .telegram:
+      await TelegramPost.invalidate(url)
     case .twitter:
       await TwitterStatusResolutionService.shared.invalidate(for: url)
     case .instagram, .tiktok, .facebook:
@@ -258,7 +268,8 @@ extension AppSession {
         await invalidateTransientMediaCaches(for: url)
       }
       guard !Task.isCancelled, identityService.pubkeyHex == owner,
-        let message = try messageStore.message(storageID: storageID) else { return .interrupted }
+        let message = try messageStore.message(storageID: storageID)
+      else { return .interrupted }
       let result = try await refreshMetadata(for: message, force: true)
       guard !Task.isCancelled, identityService.pubkeyHex == owner, result != .interrupted else {
         return .interrupted

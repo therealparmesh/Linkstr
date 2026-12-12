@@ -110,6 +110,9 @@ final class SocialVideoExtractionService: NSObject {
         host == "twimg.com"
         || host.hasSuffix(".twimg.com")
         || SocialURLHeuristics.isTwitterHost(candidateURL)
+    case .telegram:
+      let host = candidateURL.host?.lowercased() ?? ""
+      return host.hasSuffix(".telesco.pe") || host.hasSuffix(".telegram-cdn.org")
     case .youtube, .rumble, .generic:
       return true
     }
@@ -188,7 +191,7 @@ final class SocialVideoExtractionService: NSObject {
       return instagramIDScore(url: url, value: value, host: host, sourceURL: sourceURL)
     case .facebook:
       return facebookIDScore(url: url, value: value, host: host, sourceURL: sourceURL)
-    case .twitter, .youtube, .rumble, .generic:
+    case .telegram, .twitter, .youtube, .rumble, .generic:
       return 0
     }
   }
@@ -222,7 +225,8 @@ extension SocialVideoExtractionService {
     if host.contains("cdninstagram")
       && !value.contains(".mp4")
       && !value.contains(".m3u8")
-      && !Self.isLikelyInstagramSignedVideoURLString(value) {
+      && !Self.isLikelyInstagramSignedVideoURLString(value)
+    {
       score -= 40
     }
     return score

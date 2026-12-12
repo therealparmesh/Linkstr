@@ -47,7 +47,8 @@ extension AdaptiveMediaView {
     if SocialURLHeuristics.isTikTokShortURL(sourceURL),
       let cachedCanonicalSourceURL,
       URLCanonicalizationService.canonicalTikTokPostURL(from: cachedCanonicalSourceURL) == cachedCanonicalSourceURL,
-      resolveCachedLocalMedia?(cachedCanonicalSourceURL) != nil {
+      resolveCachedLocalMedia?(cachedCanonicalSourceURL) != nil
+    {
       canonicalURL = cachedCanonicalSourceURL
     } else {
       canonicalURL = await URLCanonicalizationService.shared.canonicalPlaybackURL(for: sourceURL)
@@ -57,6 +58,10 @@ extension AdaptiveMediaView {
 
     var embedSource: EmbeddedWebSource?
     var mediaStrategy = URLClassifier.mediaStrategy(for: canonicalURL)
+
+    if let postID = TelegramPost.id(for: canonicalURL) {
+      embedSource = .html(document: TelegramPost.widget(for: postID), baseURL: URL(string: "https://telegram.org"))
+    }
 
     if SocialURLHeuristics.isTwitterStatusURL(canonicalURL) {
       let twitterPresentation =
@@ -73,7 +78,8 @@ extension AdaptiveMediaView {
 
     if URLClassifier.classify(canonicalURL) == .rumble, embedSource == nil,
       let rumbleEmbedURL = await URLCanonicalizationService.shared.preferredRumbleEmbedURL(
-        for: canonicalURL) {
+        for: canonicalURL)
+    {
       embedSource = .url(rumbleEmbedURL)
     }
     guard isCurrentPlaybackTask(taskID) else { return nil }
@@ -192,8 +198,13 @@ extension AdaptiveMediaView {
   }
 
   var effectiveMediaStrategy: URLClassifier.MediaStrategy {
-    activeResolvedPresentation?.mediaStrategy
-      ?? URLClassifier.mediaStrategy(for: sourceURL)
+    let strategy = activeResolvedPresentation?.mediaStrategy ?? URLClassifier.mediaStrategy(for: sourceURL)
+    if case .noVideo = extractionState, case .extractionPreferred(let url) = strategy,
+      TelegramPost.id(for: url) != nil
+    {
+      return .embedOnly(embedURL: url)
+    }
+    return strategy
   }
 
   var effectiveMediaAspectRatio: CGFloat {

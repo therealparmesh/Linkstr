@@ -47,6 +47,7 @@
 		31DE0B83C02B5397B1D7D1E0 /* LinkstrURLValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1FC6CFC1F043BCE8C302DDA /* LinkstrURLValidator.swift */; };
 		3456C8A36795BC05C651DC30 /* AdaptiveMediaView+Content.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6860F18FF740FBF56584832B /* AdaptiveMediaView+Content.swift */; };
 		349408EE8F63D822EB472C7A /* AppSession+SessionDeletion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B68F2188407841B5717044B /* AppSession+SessionDeletion.swift */; };
+		36E8567EAE1A6BC0835427E1 /* TelegramPostTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BC3F9C664E5CBF6B8BE7AFA /* TelegramPostTests.swift */; };
 		386DD3F3C45F8709A70D083F /* AppSession+Mutations.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3292BF5F014C511D526C049D /* AppSession+Mutations.swift */; };
 		39C7B4BAC96E7DDA747DDADF /* MutationQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC288CBFCD5AF3E8F876C5C9 /* MutationQueue.swift */; };
 		3A6955E02666784C497822AD /* BackupViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33686EBD57E9DFE8751BE081 /* BackupViews.swift */; };
@@ -234,10 +235,12 @@
 		F7BAC00E46232AE29394C2D0 /* LinkstrToastTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1DD3F7703B678B6ED641706 /* LinkstrToastTests.swift */; };
 		F94E0770742A3887BA437919 /* NostrDMService+Contacts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0672499C677E822CDDC32EDA /* NostrDMService+Contacts.swift */; };
 		F95999DC563D99F0A67AFEA8 /* ShareMediaSaveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BE3C670A91EF90AF47963DB /* ShareMediaSaveView.swift */; };
+		FA42C3BE7F76BD410BB08EF6 /* TelegramPost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 994E7FD94A714EB8E5302F07 /* TelegramPost.swift */; };
 		FB105979B0B16BE70E5B86C7 /* SocialVideoExtractionService+Instagram.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9E33EFFAD8711FEC33A9FA1 /* SocialVideoExtractionService+Instagram.swift */; };
 		FC24A33CD041D1011CEFCEC8 /* QRCodeGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41E4AFD1DB73B1215D5A14B8 /* QRCodeGenerator.swift */; };
 		FC2539CE184323AE185E2A0E /* BackupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE7120900F4E4928EAB60123 /* BackupTests.swift */; };
 		FD3636BBD8FB08BE819A4E82 /* NostrDMService+Backfill.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96FDD9A5B0EADBF134B04AE2 /* NostrDMService+Backfill.swift */; };
+		FD5EA8FB7D2EF7C8CCD80B3E /* EmbeddedWebSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03E41997115B710AA791757B /* EmbeddedWebSource.swift */; };
 		FE3FA6312004F64802AECF32 /* SessionMessageStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F7AE065C377DDE02D85EAEB /* SessionMessageStore.swift */; };
 		FF13AD36B9A25C07373F6B17 /* SharedLinkExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4E99AF7022BA6EFDE8943FD /* SharedLinkExtractor.swift */; };
 		FF5C08367D2527E8EA2F3830 /* NostrRelayDeliveryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 482BF3EB836ADC4680724C47 /* NostrRelayDeliveryTests.swift */; };
@@ -278,6 +281,7 @@
 /* Begin PBXFileReference section */
 		00BCB4318AD755849A1B594E /* AppSessionIngestTests+SessionDeletion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppSessionIngestTests+SessionDeletion.swift"; sourceTree = "<group>"; };
 		018EF7FE363C253BA3B1E859 /* SocialPostParserTests+TikTok.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SocialPostParserTests+TikTok.swift"; sourceTree = "<group>"; };
+		03E41997115B710AA791757B /* EmbeddedWebSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbeddedWebSource.swift; sourceTree = "<group>"; };
 		04DA78B023380E23DCDD595C /* WebNavigationGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebNavigationGuard.swift; sourceTree = "<group>"; };
 		05C50A7C862B150143DCE738 /* linkstr.Release.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = linkstr.Release.entitlements; sourceTree = "<group>"; };
 		063D7C9BFD3554835A4C6F7B /* DateLabelFormatter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DateLabelFormatter.swift; sourceTree = "<group>"; };
@@ -386,6 +390,7 @@
 		78060C61F5F247CA29AF293A /* ConversationsView+PostViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ConversationsView+PostViews.swift"; sourceTree = "<group>"; };
 		7892F937BF2BAD2F4F1EC893 /* ConversationsView+SessionRowHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ConversationsView+SessionRowHelpers.swift"; sourceTree = "<group>"; };
 		7B78A7156FC5DE5DBB743901 /* NostrValueNormalizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NostrValueNormalizer.swift; sourceTree = "<group>"; };
+		7BC3F9C664E5CBF6B8BE7AFA /* TelegramPostTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TelegramPostTests.swift; sourceTree = "<group>"; };
 		7CD7D0D5BEDABE7073AB4227 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		7D183F6A5D0FA0532906C9FD /* SocialURLHeuristics+IDs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SocialURLHeuristics+IDs.swift"; sourceTree = "<group>"; };
 		7EE4771C27CB39DB053F2CB0 /* AppSession+Publishing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppSession+Publishing.swift"; sourceTree = "<group>"; };
@@ -411,6 +416,7 @@
 		9713D69CC7D3063A757B73BB /* BackupSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupSnapshot.swift; sourceTree = "<group>"; };
 		97E48BBAC2DB46F972474A8C /* SessionMessageEntity+Helpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SessionMessageEntity+Helpers.swift"; sourceTree = "<group>"; };
 		99341F3C7EC70858F472E4DD /* AppSessionMutationTests+Membership.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppSessionMutationTests+Membership.swift"; sourceTree = "<group>"; };
+		994E7FD94A714EB8E5302F07 /* TelegramPost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TelegramPost.swift; sourceTree = "<group>"; };
 		99652E0A6F772A5861D1FF3D /* SocialVideoExtractionService+TwitterEmbedHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SocialVideoExtractionService+TwitterEmbedHelpers.swift"; sourceTree = "<group>"; };
 		9A7E6C89A81182CE921500BF /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
 		9B3AD36C13DF9AE0BC527199 /* RecipientSearchLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipientSearchLogic.swift; sourceTree = "<group>"; };
@@ -751,6 +757,7 @@
 				99652E0A6F772A5861D1FF3D /* SocialVideoExtractionService+TwitterEmbedHelpers.swift */,
 				0A8F23E9DA40C730D379CDFD /* SocialVideoExtractionService+TwitterParser.swift */,
 				C48B6A32D0AD6AE46399D8B2 /* SocialVideoExtractionService+WebView.swift */,
+				994E7FD94A714EB8E5302F07 /* TelegramPost.swift */,
 				3C9CE54F24FB62108E94133E /* ThumbnailImageCache.swift */,
 				E5DF1FFF043C1BDD1EA83270 /* URLMetadataService.swift */,
 				AABB961398A8D4255E88A4B6 /* VideoCacheService.swift */,
@@ -873,6 +880,7 @@
 				0F782DBDB4E00A8AAD0F089D /* SocialPostParserTests+Facebook.swift */,
 				018EF7FE363C253BA3B1E859 /* SocialPostParserTests+TikTok.swift */,
 				CA40A356B1060651B3B3C3CC /* SocialVideoExtractionServiceTests.swift */,
+				7BC3F9C664E5CBF6B8BE7AFA /* TelegramPostTests.swift */,
 				AFAAB973AAAA0912756DDAF5 /* URLClassifierTests.swift */,
 				4A75F6B611B4862EFCC27D49 /* VideoCacheTests.swift */,
 			);
@@ -900,6 +908,7 @@
 				F9E8078E790C7F88C1E5948F /* AdaptiveMediaView+Actions.swift */,
 				6860F18FF740FBF56584832B /* AdaptiveMediaView+Content.swift */,
 				4FBCB838B5C8AA8899B5733C /* AdaptiveMediaView+Presentation.swift */,
+				03E41997115B710AA791757B /* EmbeddedWebSource.swift */,
 				CDC04D7B74CD3D1DE670C374 /* EmbeddedWebSource+Facebook.swift */,
 				B3773FC7A860E3D05A4C98ED /* EmbeddedWebView.swift */,
 				81A118A79DA2EA70C0D2845E /* InlineVideoPlayer.swift */,
@@ -1097,6 +1106,7 @@
 				0E37F2A725D4439309259246 /* EditContactView.swift in Sources */,
 				D6C574C4C71129AEEC5C2B98 /* EditPostNoteSheet.swift in Sources */,
 				B5F1AD42B1D8F81652FBF246 /* EmbeddedWebSource+Facebook.swift in Sources */,
+				FD5EA8FB7D2EF7C8CCD80B3E /* EmbeddedWebSource.swift in Sources */,
 				A86C04225EC7751654FEF2A9 /* EmbeddedWebView.swift in Sources */,
 				D44E757EB06403733019485B /* FollowRelationshipEntity.swift in Sources */,
 				4EA2585B9A7B60CCA7F413F3 /* HLSDownloadManager.swift in Sources */,
@@ -1186,6 +1196,7 @@
 				7D342935A182330A8073706D /* SocialVideoExtractionService+WebView.swift in Sources */,
 				0492548F1D2FE650946D4929 /* SocialVideoExtractionService.swift in Sources */,
 				8365430EA92F69D319DD343A /* TaskIDHash.swift in Sources */,
+				FA42C3BE7F76BD410BB08EF6 /* TelegramPost.swift in Sources */,
 				418EA841EE5501EC76EF9E74 /* ThumbnailImageCache.swift in Sources */,
 				2502BB28D49677BA5EC6FB86 /* URLClassifier.swift in Sources */,
 				294C8AFCF697ABBBE004E754 /* URLMetadataService.swift in Sources */,
@@ -1266,6 +1277,7 @@
 				7C7B8D415E99DEED49FA84A8 /* SocialPostParserTests+TikTok.swift in Sources */,
 				E7EF6C2EE6939C035928BC94 /* SocialPostParserTests.swift in Sources */,
 				8D290EFA71ECBCEBE812B8F9 /* SocialVideoExtractionServiceTests.swift in Sources */,
+				36E8567EAE1A6BC0835427E1 /* TelegramPostTests.swift in Sources */,
 				2C760A1729F3DB232FFA2B38 /* URLClassifierTests.swift in Sources */,
 				A2EBEAFA19670C8B8AE4868E /* VideoCacheTests.swift in Sources */,
 			);

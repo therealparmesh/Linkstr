@@ -103,16 +103,9 @@ final class EmbeddedWebLifetimeTests: XCTestCase {
     await fulfillment(of: [fallbackReady], timeout: 5)
     XCTAssertFalse(hasRenderedPost)
 
-    let fallbackText = try await webView.evaluateJavaScript(
-      "document.querySelector('.linkstr-embed-fallback')?.textContent ?? ''"
-    )
-    XCTAssertEqual(fallbackText as? String, EmbeddedWebSource.fallbackMessage)
-    let fillsWidth = try await webView.evaluateJavaScript("""
-      document.querySelector('.linkstr-embed-fallback').getBoundingClientRect().width >=
-        document.querySelector('#tweet-container').clientWidth - 1
-      """)
-    XCTAssertEqual(fillsWidth as? Bool, true, "Provider placeholders must not squeeze recovery guidance")
-    _ = try await webView.evaluateJavaScript("""
+    try await verifyFallbackMessage(in: webView)
+    _ = try await webView.evaluateJavaScript(
+      """
       document.querySelector('#tweet-container').appendChild(document.createElement('twitter-widget'));
       true;
       """)
@@ -128,35 +121,51 @@ final class EmbeddedWebLifetimeTests: XCTestCase {
     }
   }
 
+  private func verifyFallbackMessage(in webView: WKWebView) async throws {
+    let fallbackText = try await webView.evaluateJavaScript(
+      "document.querySelector('.linkstr-embed-fallback')?.textContent ?? ''"
+    )
+    XCTAssertEqual(fallbackText as? String, EmbeddedWebSource.fallbackMessage)
+    let fillsWidth = try await webView.evaluateJavaScript(
+      """
+      document.querySelector('.linkstr-embed-fallback').getBoundingClientRect().width >=
+        document.querySelector('#tweet-container').clientWidth - 1
+      """)
+    XCTAssertEqual(fillsWidth as? Bool, true, "Provider placeholders must not squeeze recovery guidance")
+  }
+
   private func installManualTwitterFallbackTimer(in config: WKWebViewConfiguration) {
-    config.userContentController.addUserScript(WKUserScript(
-      source: """
-        const schedule = window.setTimeout;
-        window.setTimeout = function(callback, delay, ...args) {
-          if (delay === \(TwitterEmbedTimingDefaults.fallbackDelayMilliseconds)) {
-            window.runFallbackTimer = () => { callback(...args); return true; };
-            return 0;
-          }
-          return schedule.call(window, callback, delay, ...args);
-        };
-        """,
-      injectionTime: .atDocumentStart, forMainFrameOnly: true
-    ))
+    config.userContentController.addUserScript(
+      WKUserScript(
+        source: """
+          const schedule = window.setTimeout;
+          window.setTimeout = function(callback, delay, ...args) {
+            if (delay === \(TwitterEmbedTimingDefaults.fallbackDelayMilliseconds)) {
+              window.runFallbackTimer = () => { callback(...args); return true; };
+              return 0;
+            }
+            return schedule.call(window, callback, delay, ...args);
+          };
+          """,
+        injectionTime: .atDocumentStart, forMainFrameOnly: true
+      ))
   }
 
   private func twitterDocument(stalledWidget: Bool) -> String {
     var document = TwitterEmbedDocumentBuilder.documentHTML(tweetID: "20")
       .replacingOccurrences(of: "https://platform.twitter.com/widgets.js", with: "data:text/javascript,")
     if stalledWidget {
-      document = document.replacingOccurrences(of: "<script>", with: """
-        <script>
-        window.twttr = { widgets: { createTweet: (_, container) => {
-          const placeholder = document.createElement('div');
-          placeholder.id = 'pending-widget';
-          container.appendChild(placeholder);
-          return new Promise(() => {});
-        } } };
-        """)
+      document = document.replacingOccurrences(
+        of: "<script>",
+        with: """
+          <script>
+          window.twttr = { widgets: { createTweet: (_, container) => {
+            const placeholder = document.createElement('div');
+            placeholder.id = 'pending-widget';
+            container.appendChild(placeholder);
+            return new Promise(() => {});
+          } } };
+          """)
     }
     return document
   }

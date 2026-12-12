@@ -5,7 +5,7 @@ enum LinkstrPostPreview {
   static let maximumArtworkHeight: CGFloat = 220
 
   static func webURL(for rawURL: String?) -> URL? {
-    rawURL.flatMap(LinkstrURLValidator.validatedWebURL(from:))
+    rawURL.flatMap { LinkstrURLValidator.validatedWebURL(from: $0) }
   }
 
   static func text(_ value: String?) -> String? {
@@ -48,7 +48,8 @@ enum LinkstrPostPreview {
   private static func source(for url: URL) -> String? {
     guard let host = url.host else { return nil }
     let provider = URLClassifier.classify(url)
-    let name = provider == .generic
+    let name =
+      provider == .generic
       ? (host.hasPrefix("www.") ? String(host.dropFirst(4)) : host)
       : (provider == .twitter ? "x" : provider.rawValue)
     return kind(for: url).map { "\(name) \($0)" } ?? name
@@ -65,11 +66,12 @@ enum LinkstrPostPreview {
     }
     if URLClassifier.isDirectVideoURL(url) || SocialURLHeuristics.isYouTubeVideoURL(url)
       || SocialURLHeuristics.isRumbleVideoURL(url)
-      || SocialURLHeuristics.isTikTokVideoURL(url) || SocialURLHeuristics.isFacebookVideoURL(url) {
+      || SocialURLHeuristics.isTikTokVideoURL(url) || SocialURLHeuristics.isFacebookVideoURL(url)
+    {
       return "video"
     }
     if SocialURLHeuristics.isTikTokPhotoURL(url) { return "photo post" }
-    if SocialURLHeuristics.isTwitterStatusURL(url) { return "post" }
+    if SocialURLHeuristics.isTwitterStatusURL(url) || TelegramPost.id(for: url) != nil { return "post" }
     return nil
   }
 }

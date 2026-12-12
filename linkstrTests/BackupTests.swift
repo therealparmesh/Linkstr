@@ -11,9 +11,10 @@ final class BackupTests: AppSessionTestCase {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: directory) }
-    let config = ModelConfiguration(schema: template.schema, url: directory.appendingPathComponent("backup.store"),
-                                    cloudKitDatabase: .none)
-    let backup = try populatedBackup()
+    let config = ModelConfiguration(
+      schema: template.schema, url: directory.appendingPathComponent("backup.store"),
+      cloudKitDatabase: .none)
+    let backup = try populatedBackup(url: "https://t.me/public_feed/42")
     let worker = BackupWorker()
     do {
       let container = try ModelContainer(for: template.schema, configurations: [config])
@@ -24,10 +25,12 @@ final class BackupTests: AppSessionTestCase {
     let defaults = makeRelaySettingsUserDefaults()
     var overrides = AppSession.TestingOverrides()
     overrides.skipNostrNetworkStartup = true
-    let session = AppSession(modelContext: reopened.mainContext, relaySettingsUserDefaults: defaults,
-                             testingOverrides: overrides)
+    let session = AppSession(
+      modelContext: reopened.mainContext, relaySettingsUserDefaults: defaults,
+      testingOverrides: overrides)
     await session.boot()
     XCTAssertTrue(session.didRestoreBackup)
+    XCTAssertEqual(try fetchMessages(in: reopened.mainContext).first?.linkType, .telegram)
     XCTAssertEqual(session.identityService.pubkeyHex, backup.owner)
     XCTAssertEqual(try session.identityService.revealNsec(), backup.nsec)
     XCTAssertFalse(try session.relayStore.backupSettings().loopLocalVideos)
@@ -70,8 +73,10 @@ final class BackupTests: AppSessionTestCase {
     newer.sessions[0].membershipID = "remove-member"
     newer.members[1].active = false
     newer.intervals[1].end = Date(timeIntervalSince1970: 500)
-    newer.deletions.append(.init(sessionID: "session", postID: "post", pubkey: backup.posts[0].sender,
-                                  updatedAt: Date(timeIntervalSince1970: 600), eventID: "delete-post"))
+    newer.deletions.append(
+      .init(
+        sessionID: "session", postID: "post", pubkey: backup.posts[0].sender,
+        updatedAt: Date(timeIntervalSince1970: 600), eventID: "delete-post"))
     let keypair = try XCTUnwrap(Keypair(nsec: backup.nsec))
     let clear = try PrivatePreferenceCodec().event(
       for: .archive(sessionID: "session", archived: false), keypair: keypair, createdAt: 600)
@@ -82,16 +87,20 @@ final class BackupTests: AppSessionTestCase {
     _ = try await worker.restore(newer, in: container)
     for _ in 0..<2 { _ = try await worker.restore(backup, in: container) }
     let context = ModelContext(container)
-    let restored = try BackupSnapshot(context: context, nsec: backup.nsec, owner: backup.owner,
-                                      settings: backup.settings).decrypted()
+    let restored = try BackupSnapshot(
+      context: context, nsec: backup.nsec, owner: backup.owner,
+      settings: backup.settings
+    ).decrypted()
     XCTAssertTrue(restored.posts.isEmpty)
     XCTAssertTrue(restored.reactions.isEmpty)
     XCTAssertTrue(restored.contacts.isEmpty)
     XCTAssertFalse(try XCTUnwrap(restored.sessions.first).archived)
     XCTAssertEqual(restored.members.filter(\.active).map(\.pubkey), [backup.owner])
     XCTAssertEqual(restored.intervals.first { $0.pubkey != backup.owner }?.end, Date(timeIntervalSince1970: 500))
-    let retained = try BackupSnapshot(context: context, nsec: other.nsec, owner: other.owner,
-                                     settings: other.settings).decrypted()
+    let retained = try BackupSnapshot(
+      context: context, nsec: other.nsec, owner: other.owner,
+      settings: other.settings
+    ).decrypted()
     XCTAssertEqual(retained.posts.map(\.id), ["post"])
     XCTAssertEqual(retained.posts.first?.readAt, Date(timeIntervalSince1970: 200))
   }
@@ -105,13 +114,13 @@ final class BackupTests: AppSessionTestCase {
     do {
       try await session.restoreBackup(invalid)
       XCTFail("invalid identity was restored")
-    } catch IdentityError.invalidNsec { }
+    } catch IdentityError.invalidNsec {}
     invalid = backup
     invalid.posts.append(backup.posts[0])
     do {
       try await session.restoreBackup(invalid)
       XCTFail("duplicate data was restored")
-    } catch BackupError.invalidFile { }
+    } catch BackupError.invalidFile {}
     XCTAssertNil(try KeychainStore.shared.get("nostr_nsec"))
     XCTAssertNil(session.identityService.keypair)
     XCTAssertTrue(try fetchMessages(in: container.mainContext).isEmpty)
@@ -126,7 +135,7 @@ final class BackupTests: AppSessionTestCase {
     do {
       try await session.restoreBackup(try populatedBackup())
       XCTFail("replaced a signed-in account")
-    } catch BackupError.signedIn { }
+    } catch BackupError.signedIn {}
     XCTAssertEqual(session.identityService.pubkeyHex, backup.owner)
   }
 
@@ -144,10 +153,12 @@ final class BackupTests: AppSessionTestCase {
     do {
       _ = try await worker.restore(incoming, in: container)
       XCTFail("conflicting post replaced saved content")
-    } catch BackupError.conflict { }
+    } catch BackupError.conflict {}
     let context = ModelContext(container)
-    let saved = try BackupSnapshot(context: context, nsec: backup.nsec, owner: backup.owner,
-                                  settings: backup.settings).decrypted()
+    let saved = try BackupSnapshot(
+      context: context, nsec: backup.nsec, owner: backup.owner,
+      settings: backup.settings
+    ).decrypted()
     XCTAssertEqual(saved.sessions.first?.name, "friends")
     XCTAssertEqual(saved.posts.first?.url, "https://example.com/post")
     XCTAssertEqual(saved.posts.first?.readAt, Date(timeIntervalSince1970: 200))
@@ -207,32 +218,46 @@ final class BackupTests: AppSessionTestCase {
     } catch { XCTAssertEqual(error as? BackupError, .invalidFile) }
   }
 
-  private func populatedBackup() throws -> LinkstrBackup {
+  private func populatedBackup(url: String = "https://example.com/post") throws -> LinkstrBackup {
     let keypair = try XCTUnwrap(Keypair())
     let owner = keypair.publicKey.hex
     let peer = try TestKeyMaterialFactory.makePubkeyHex()
     let date = Date(timeIntervalSince1970: 100)
-    var backup = LinkstrBackup(nsec: keypair.privateKey.nsec, owner: owner,
-                              settings: .init(loopLocalVideos: false, customRelays: true, relays: []))
-    backup.account = .init(followDate: date, followID: "follow", profileName: "name",
-                           createdAt: date, updatedAt: date)
-    backup.sessions = [.init(id: "session", name: "friends", creator: owner, createdAt: date,
-                             updatedAt: date, archived: true, membershipDate: date, membershipID: "members")]
-    backup.posts = [.init(id: "post", sessionID: "session", sender: peer, receiver: owner,
-                          url: "https://example.com/post", note: "saved note", timestamp: date,
-                          archived: true, readAt: Date(timeIntervalSince1970: 200), transportIDs: ["wrap"])]
+    var backup = LinkstrBackup(
+      nsec: keypair.privateKey.nsec, owner: owner,
+      settings: .init(loopLocalVideos: false, customRelays: true, relays: []))
+    backup.account = .init(
+      followDate: date, followID: "follow", profileName: "name",
+      createdAt: date, updatedAt: date)
+    backup.sessions = [
+      .init(
+        id: "session", name: "friends", creator: owner, createdAt: date,
+        updatedAt: date, archived: true, membershipDate: date, membershipID: "members")
+    ]
+    backup.posts = [
+      .init(
+        id: "post", sessionID: "session", sender: peer, receiver: owner,
+        url: url, note: "saved note", timestamp: date,
+        archived: true, readAt: Date(timeIntervalSince1970: 200), transportIDs: ["wrap"])
+    ]
     backup.members = [owner, peer].map {
       .init(sessionID: "session", pubkey: $0, active: true, createdAt: date, updatedAt: date)
     }
     backup.intervals = [owner, peer].map { .init(sessionID: "session", pubkey: $0, start: date) }
-    backup.reactions = [.init(sessionID: "session", postID: "post", pubkey: owner,
-                              emoji: "🔥", active: true, updatedAt: date, eventID: "reaction")]
+    backup.reactions = [
+      .init(
+        sessionID: "session", postID: "post", pubkey: owner,
+        emoji: "🔥", active: true, updatedAt: date, eventID: "reaction")
+    ]
     backup.deletions = [
       .init(sessionID: "removed", pubkey: owner, updatedAt: date, eventID: "delete-session"),
       .init(sessionID: "session", postID: "removed", pubkey: peer, updatedAt: date, eventID: "delete-root")
     ]
-    backup.contacts = [.init(pubkey: peer, alias: "friend", createdAt: date, profileName: "peer",
-                            profileDate: date, profileID: "profile")]
+    backup.contacts = [
+      .init(
+        pubkey: peer, alias: "friend", createdAt: date, profileName: "peer",
+        profileDate: date, profileID: "profile")
+    ]
     backup.follows = [.init(pubkey: peer, follows: true, updatedAt: date, eventID: "incoming-follow")]
     let event = try PrivatePreferenceCodec().event(
       for: .archive(sessionID: "session", archived: true), keypair: keypair, createdAt: 100)

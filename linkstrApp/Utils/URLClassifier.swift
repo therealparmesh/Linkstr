@@ -29,6 +29,7 @@ enum URLClassifier {
     if SocialURLHeuristics.isYouTubeHost(url) { return .youtube }
     if SocialURLHeuristics.isRumbleHost(url) { return .rumble }
     if SocialURLHeuristics.isTwitterHost(url) { return .twitter }
+    if TelegramPost.id(for: url) != nil { return .telegram }
     return .generic
   }
 
@@ -48,9 +49,9 @@ enum URLClassifier {
       return instagramMediaStrategy(for: url, linkType: linkType)
     case .facebook:
       return facebookMediaStrategy(for: url, linkType: linkType)
-    case .twitter:
-      guard SocialURLHeuristics.isTwitterStatusURL(url) else { return .link }
-      return .extractionPreferred(embedURL: embedURL(for: url, linkType: linkType) ?? url)
+    case .telegram, .twitter:
+      guard let embed = embedURL(for: url, linkType: linkType) else { return .link }
+      return .extractionPreferred(embedURL: embed)
     case .youtube:
       guard SocialURLHeuristics.isYouTubeVideoURL(url) else { return .link }
       return .embedOnly(embedURL: embedURL(for: url, linkType: linkType) ?? url)
@@ -76,8 +77,9 @@ enum URLClassifier {
   }
 
   private static func instagramMediaStrategy(for url: URL, linkType: LinkType) -> MediaStrategy {
-    guard SocialURLHeuristics.isInstagramReelURL(url)
-      || SocialURLHeuristics.isInstagramVideoPostURL(url)
+    guard
+      SocialURLHeuristics.isInstagramReelURL(url)
+        || SocialURLHeuristics.isInstagramVideoPostURL(url)
     else { return .link }
     return .extractionPreferred(embedURL: embedURL(for: url, linkType: linkType) ?? url)
   }
@@ -86,8 +88,9 @@ enum URLClassifier {
     if isDedicatedEmbedURL(url) {
       return .embedOnly(embedURL: url)
     }
-    guard SocialURLHeuristics.isFacebookReelURL(url)
-      || SocialURLHeuristics.isFacebookVideoURL(url)
+    guard
+      SocialURLHeuristics.isFacebookReelURL(url)
+        || SocialURLHeuristics.isFacebookVideoURL(url)
     else { return .link }
     return .extractionPreferred(embedURL: embedURL(for: url, linkType: linkType) ?? url)
   }
@@ -113,6 +116,8 @@ enum URLClassifier {
     case .youtube:
       let isShort = SocialURLHeuristics.normalizedPathComponents(for: sourceURL).first == "shorts"
       return !prefersExtraction && isShort ? portrait : landscape
+    case .telegram:
+      return portrait
     case .twitter:
       return prefersExtraction ? landscape : 4.0 / 5.0
     case .rumble, .generic:
@@ -134,6 +139,8 @@ enum URLClassifier {
       return rumbleEmbedURL(for: sourceURL)
     case .twitter:
       return twitterEmbedURL(for: sourceURL)
+    case .telegram:
+      return sourceURL
     case .generic:
       return nil
     }
@@ -164,7 +171,8 @@ enum URLClassifier {
     }
 
     if !SocialURLHeuristics.isFacebookReelURL(canonicalURL),
-      let videoID = SocialURLHeuristics.facebookVideoID(from: canonicalURL) {
+      let videoID = SocialURLHeuristics.facebookVideoID(from: canonicalURL)
+    {
       var components = URLComponents(string: "https://m.facebook.com/watch/")
       components?.queryItems = [URLQueryItem(name: "v", value: videoID)]
       return components?.url ?? canonicalURL
@@ -202,7 +210,8 @@ enum URLClassifier {
       embedQueryItems.append(URLQueryItem(name: "start", value: String(startSeconds)))
     }
 
-    let embedHost = SocialURLHeuristics.hostMatches(host, domain: "youtube-nocookie.com")
+    let embedHost =
+      SocialURLHeuristics.hostMatches(host, domain: "youtube-nocookie.com")
       ? "www.youtube-nocookie.com"
       : "www.youtube.com"
     var components = URLComponents(string: "https://\(embedHost)/embed/\(id)")
@@ -226,7 +235,7 @@ enum URLClassifier {
   }
 
   private static func twitterEmbedURL(for sourceURL: URL) -> URL? {
-    guard SocialURLHeuristics.isTwitterStatusURL(sourceURL) else { return sourceURL }
+    guard SocialURLHeuristics.isTwitterStatusURL(sourceURL) else { return nil }
     return twitterEmbedFallbackURL(for: sourceURL) ?? sourceURL
   }
 
@@ -291,7 +300,7 @@ extension URLClassifier {
       return parts.first == "embed" && parts.count >= 2
     case .rumble:
       return parts.first == "embed" && parts.count >= 2
-    case .twitter, .generic:
+    case .telegram, .twitter, .generic:
       return false
     }
   }

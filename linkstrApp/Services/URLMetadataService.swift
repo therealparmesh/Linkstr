@@ -35,7 +35,7 @@ enum LinkMetadataRefreshPolicy {
     switch linkType {
     case .tiktok, .instagram, .facebook, .youtube, .rumble, .twitter:
       return true
-    case .generic:
+    case .telegram, .generic:
       return false
     }
   }
@@ -72,10 +72,12 @@ actor URLMetadataService {
       var prefix = Data()
       for try await byte in bytes.prefix(96 * 1024) { prefix.append(byte) }
       guard let html = String(bytes: prefix, encoding: .utf8) else { return nil }
-      let description = SocialPostHTMLParser.extractMetaContent(from: html, property: "og:description")
+      let description =
+        SocialPostHTMLParser.extractMetaContent(from: html, property: "og:description")
         ?? SocialPostHTMLParser.extractMetaContent(from: html, name: "description")
       if SocialURLHeuristics.isYouTubeHost(url),
-        description?.lowercased().hasPrefix("share your videos with friends, family") == true {
+        description?.lowercased().hasPrefix("share your videos with friends, family") == true
+      {
         return nil
       }
       return description
@@ -132,9 +134,6 @@ actor URLMetadataService {
   }
 
   private func socialPostPreview(for url: URL) async -> LinkPreviewData? {
-    let linkType = URLClassifier.classify(url)
-    guard linkType == .instagram || linkType == .tiktok || linkType == .facebook else { return nil }
-
     guard let social = await SocialPostResolutionService.shared.preview(for: url) else {
       return nil
     }
@@ -194,7 +193,8 @@ actor URLMetadataService {
   }
 
   private func thumbnailPath(for url: URL, provider: NSItemProvider?) async throws
-    -> String? {
+    -> String?
+  {
     guard let provider else { return nil }
     guard provider.canLoadObject(ofClass: UIImage.self) else { return nil }
 

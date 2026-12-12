@@ -4,6 +4,7 @@ enum LinkType: String, Codable, CaseIterable, Sendable {
   case facebook
   case youtube
   case rumble
+  case telegram
   case twitter
   case generic
 }

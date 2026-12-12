@@ -21,7 +21,8 @@ extension SocialVideoExtractionService {
         sourceURL: sourceURL,
         userAgent: Self.mobileUserAgent,
         cookies: []
-      ) {
+      )
+    {
       return resolved
     }
 
@@ -59,6 +60,8 @@ extension SocialVideoExtractionService {
         sourceURL: playbackSourceURL,
         budget: budget
       )
+    case .telegram:
+      return await extractTelegramPost(playbackSourceURL)
     case .twitter:
       providerResult = await extractFromTwitter(
         sourceURL: playbackSourceURL,

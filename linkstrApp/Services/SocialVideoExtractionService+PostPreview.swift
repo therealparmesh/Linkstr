@@ -20,6 +20,7 @@ actor SocialPostResolutionService {
 
   func preview(for sourceURL: URL) async -> SocialPostPreview? {
     let linkType = URLClassifier.classify(sourceURL)
+    if linkType == .telegram { return await TelegramPost.load(sourceURL)?.preview }
     guard let cacheKey = cacheKey(for: sourceURL, linkType: linkType) else { return nil }
 
     return await requests.value(for: cacheKey) {
@@ -149,7 +150,7 @@ actor SocialPostResolutionService {
     switch linkType {
     case .twitter:
       return URLClassifier.mediaStrategy(for: url).allowsLocalPlaybackToggle
-    case .instagram, .tiktok, .facebook:
+    case .telegram, .instagram, .tiktok, .facebook:
       return true
     case .youtube, .rumble, .generic:
       return false
@@ -162,7 +163,7 @@ actor SocialPostResolutionService {
     switch linkType {
     case .twitter:
       return await TwitterStatusResolutionService.shared.preview(for: url)?.bodyText
-    case .instagram, .tiktok, .facebook:
+    case .telegram, .instagram, .tiktok, .facebook:
       return await shared.preview(for: url)?.bodyText
     default:
       return nil

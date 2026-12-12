@@ -88,7 +88,8 @@ extension View {
   }
 
   func contactRemoval(pending: Binding<ContactEntity?>, didRemove: @escaping () -> Void = {})
-    -> some View {
+    -> some View
+  {
     modifier(ContactRemovalModifier(pending: pending, didRemove: didRemove))
   }
 }

@@ -16,7 +16,9 @@ final class PostSendConsistencyTests: AppSessionTestCase {
         disableNostrStartup: false, hasConnectedRelays: { true },
         sendPayload: { payload, _ in
           sent = payload
-          await withCheckedContinuation { release = $0; started.fulfill() }
+          await withCheckedContinuation {
+            release = $0; started.fulfill()
+          }
           return SentPayloadReceipt(rumorEventID: "sent-post", publishedEventIDs: [acceptedTransportID])
         }, enqueuePushNotification: { _ in pushCount += 1 }
       )
@@ -66,10 +68,11 @@ final class PostSendConsistencyTests: AppSessionTestCase {
     )
     try session.messageStore.insert(post)
     if deletePost {
-      try session.messageStore.applyRootDeletion(ApplyRootDeletionParams(
-        ownerPubkey: owner, sessionID: payload.conversationID, rootID: "sent-post", deletedByPubkey: owner,
-        updatedAt: timestamp.addingTimeInterval(2), eventID: String(repeating: "c", count: 64)
-      ))
+      try session.messageStore.applyRootDeletion(
+        ApplyRootDeletionParams(
+          ownerPubkey: owner, sessionID: payload.conversationID, rootID: "sent-post", deletedByPubkey: owner,
+          updatedAt: timestamp.addingTimeInterval(2), eventID: String(repeating: "c", count: 64)
+        ))
     }
   }
 

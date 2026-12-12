@@ -33,7 +33,8 @@ extension AppSession {
     if testingOverrides.registerPushDevice != nil
       || testingOverrides.syncArchiveState != nil
       || testingOverrides.enqueuePushNotification != nil
-      || testingOverrides.unregisterPushDevice != nil {
+      || testingOverrides.unregisterPushDevice != nil
+    {
       return true
     }
     if isRunningTests {
@@ -60,7 +61,8 @@ extension AppSession {
       }
       while !Task.isCancelled, self.pushStateSyncGeneration == generation,
         self.pushStateSyncRequested,
-        let keypair = self.identityService.keypair {
+        let keypair = self.identityService.keypair
+      {
         self.pushStateSyncRequested = false
         do {
           try await self.syncPushState(signedBy: keypair, generation: generation)
@@ -176,7 +178,8 @@ extension AppSession {
   }
 
   private func syncArchiveState(_ state: PushArchiveState, signedBy keypair: Keypair)
-    async throws {
+    async throws
+  {
     if let syncArchiveStateOverride = testingOverrides.syncArchiveState {
       try await syncArchiveStateOverride(state)
       return
@@ -185,7 +188,8 @@ extension AppSession {
   }
 
   private func enqueuePushNotification(_ request: PushEnqueueRequest, signedBy keypair: Keypair)
-    async throws {
+    async throws
+  {
     if let enqueuePushNotificationOverride = testingOverrides.enqueuePushNotification {
       try await enqueuePushNotificationOverride(request)
       return

@@ -3,10 +3,11 @@ import NostrSDK
 
 extension NostrDMService {
   func connectedRelayURLs() -> Set<String> {
-    Set(relayPool?.relays.compactMap { relay in
-      if case .connected = relay.state { return relay.url.absoluteString }
-      return nil
-    } ?? [])
+    Set(
+      relayPool?.relays.compactMap { relay in
+        if case .connected = relay.state { return relay.url.absoluteString }
+        return nil
+      } ?? [])
   }
 
   func restartHistory(on relay: Relay) {
@@ -22,11 +23,13 @@ extension NostrDMService {
     let filter: Filter?
     switch kind {
     case .recipient:
-      filter = Filter(kinds: [EventKind.giftWrap.rawValue], pubkeys: [keypair.publicKey.hex],
-                      until: page.until, limit: page.limit)
+      filter = Filter(
+        kinds: [EventKind.giftWrap.rawValue], pubkeys: [keypair.publicKey.hex],
+        until: page.until, limit: page.limit)
     case .preferences:
-      filter = Filter(authors: [keypair.publicKey.hex], kinds: [PrivatePreferenceCodec.kind.rawValue],
-                      until: page.until, limit: page.limit)
+      filter = Filter(
+        authors: [keypair.publicKey.hex], kinds: [PrivatePreferenceCodec.kind.rawValue],
+        until: page.until, limit: page.limit)
     }
     guard let filter else { return }
     let id = "linkstr-backfill-\(UUID().uuidString.lowercased())"
@@ -87,7 +90,8 @@ extension NostrDMService {
 
   func notifyInitialBackfillCompletionIfNeeded() {
     guard !didNotifyInitialBackfillCompletion, activeBackfillStates.isEmpty,
-      settledHistoryRelays.isSuperset(of: configuredRelayURLs) else { return }
+      settledHistoryRelays.isSuperset(of: configuredRelayURLs)
+    else { return }
     didNotifyInitialBackfillCompletion = true
     onInitialBackfillComplete?()
   }
@@ -100,7 +104,8 @@ extension NostrDMService {
 
   func matchesBackfill(_ event: NostrEvent, subscriptionID: String, relayURL: String) -> Bool {
     guard let state = activeBackfillStates[subscriptionID], state.relayURL == relayURL,
-      let owner = keypair?.publicKey.hex else { return false }
+      let owner = keypair?.publicKey.hex
+    else { return false }
     guard state.page.until.map({ event.createdAt <= $0 }) != false else { return false }
     switch state.kind {
     case .recipient: return event.kind == .giftWrap && event.referencedPubkeys.contains(owner)

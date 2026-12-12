@@ -18,10 +18,13 @@ extension AppSession {
       let decoded = try await sourceService.eventDecoder.preference(from: event, keypair: keypair)
       guard !Task.isCancelled, nostrService === sourceService,
         sourceService.receiveGeneration == generation,
-        identityService.pubkeyHex == keypair.publicKey.hex else { return }
-      guard let preference = try privatePreferenceStore.receiveVerified(
-        event, preference: decoded, keypair: keypair
-      ) else { return }
+        identityService.pubkeyHex == keypair.publicKey.hex
+      else { return }
+      guard
+        let preference = try privatePreferenceStore.receiveVerified(
+          event, preference: decoded, keypair: keypair
+        )
+      else { return }
       try applyPrivatePreference(preference, ownerPubkey: keypair.publicKey.hex)
     } catch PrivatePreferenceError.invalidEvent {
       // Untrusted or undecryptable relay events must not change local preferences.
@@ -39,7 +42,8 @@ extension AppSession {
       let preference = try await sourceService.eventDecoder.preference(from: event, keypair: keypair)
       try Task.checkCancellation()
       guard nostrService === sourceService, sourceService.receiveGeneration == generation,
-        identityService.pubkeyHex == keypair.publicKey.hex else { throw CancellationError() }
+        identityService.pubkeyHex == keypair.publicKey.hex
+      else { throw CancellationError() }
       // A local edit made during validation takes precedence over this snapshot.
       guard try record.event().id == event.id else { continue }
       try applyPrivatePreference(preference, ownerPubkey: keypair.publicKey.hex, syncPush: false)
@@ -55,9 +59,12 @@ extension AppSession {
     }
     do {
       try await restorePrivatePreferences()
-      let contacts = try modelContext.fetch(FetchDescriptor<ContactEntity>(predicate: #Predicate {
-        $0.ownerPubkey == owner && $0.encryptedAlias != ""
-      })).map { (pubkey: $0.targetPubkey, alias: $0.localAlias, createdAt: $0.createdAt) }
+      let contacts = try modelContext.fetch(
+        FetchDescriptor<ContactEntity>(
+          predicate: #Predicate {
+            $0.ownerPubkey == owner && $0.encryptedAlias != ""
+          })
+      ).map { (pubkey: $0.targetPubkey, alias: $0.localAlias, createdAt: $0.createdAt) }
       for contact in contacts {
         // Historical dates keep an initial backup from replacing a newer edit on another device.
         guard let alias = contact.alias else { throw PrivatePreferenceError.invalidEvent }
@@ -65,9 +72,12 @@ extension AppSession {
           .alias(pubkey: contact.pubkey, name: alias), keypair: keypair, createdAt: contact.createdAt
         )
       }
-      let sessions = try modelContext.fetch(FetchDescriptor<SessionEntity>(predicate: #Predicate {
-        $0.ownerPubkey == owner && $0.isArchived
-      })).map { (sessionID: $0.sessionID, createdAt: $0.createdAt) }
+      let sessions = try modelContext.fetch(
+        FetchDescriptor<SessionEntity>(
+          predicate: #Predicate {
+            $0.ownerPubkey == owner && $0.isArchived
+          })
+      ).map { (sessionID: $0.sessionID, createdAt: $0.createdAt) }
       for session in sessions {
         try await seedPrivatePreferenceBackup(
           .archive(sessionID: session.sessionID, archived: true), keypair: keypair, createdAt: session.createdAt
@@ -93,7 +103,8 @@ extension AppSession {
       for: preference, keypair: keypair, createdAt: max(1, Int64(createdAt.timeIntervalSince1970)))
     try Task.checkCancellation()
     guard nostrService === sourceService, sourceService.receiveGeneration == generation,
-      identityService.pubkeyHex == keypair.publicKey.hex else { throw CancellationError() }
+      identityService.pubkeyHex == keypair.publicKey.hex
+    else { throw CancellationError() }
     try privatePreferenceStore.seed(event, preference: preference, keypair: keypair)
   }
 
@@ -101,7 +112,8 @@ extension AppSession {
     guard let keypair = identityService.keypair,
       let record = try privatePreferenceStore.record(
         for: .archive(sessionID: sessionID, archived: false), keypair: keypair
-      ) else { return }
+      )
+    else { return }
     let preference = try PrivatePreferenceCodec().preference(from: record.event(), keypair: keypair)
     try applyPrivatePreference(preference, ownerPubkey: keypair.publicKey.hex)
   }
@@ -111,9 +123,11 @@ extension AppSession {
   ) throws {
     switch preference {
     case .alias(let pubkey, let name):
-      let contacts = try modelContext.fetch(FetchDescriptor<ContactEntity>(predicate: #Predicate {
-        $0.ownerPubkey == ownerPubkey && $0.targetPubkey == pubkey
-      }))
+      let contacts = try modelContext.fetch(
+        FetchDescriptor<ContactEntity>(
+          predicate: #Predicate {
+            $0.ownerPubkey == ownerPubkey && $0.targetPubkey == pubkey
+          }))
       for contact in contacts where contact.localAlias != name || (name == nil && !contact.encryptedAlias.isEmpty) {
         try contactStore.updateAlias(contact, ownerPubkey: ownerPubkey, alias: name)
       }
@@ -126,7 +140,8 @@ extension AppSession {
   func schedulePrivatePreferenceSync() {
     guard privatePreferenceSyncTask == nil, isForeground,
       isRelayPublicationEnabledForCurrentProcess(),
-      let keypair = identityService.keypair else { return }
+      let keypair = identityService.keypair
+    else { return }
     guard case .ready = relaySendWaitState() else { return }
     let sourceService = nostrService
     let generation = sourceService.receiveGeneration
@@ -139,14 +154,18 @@ extension AppSession {
       }
       do {
         while !Task.isCancelled, self.nostrService === sourceService,
-          self.identityService.pubkeyHex == keypair.publicKey.hex {
-          guard let record = try self.privatePreferenceStore.records(
-            ownerPubkey: keypair.publicKey.hex, pendingOnly: true
-          ).first else { break }
+          self.identityService.pubkeyHex == keypair.publicKey.hex
+        {
+          guard
+            let record = try self.privatePreferenceStore.records(
+              ownerPubkey: keypair.publicKey.hex, pendingOnly: true
+            ).first
+          else { break }
           let event = try record.event()
           _ = try await self.publishEventAwaitingRelayAcceptance(event)
           guard !Task.isCancelled, self.nostrService === sourceService,
-            self.identityService.pubkeyHex == keypair.publicKey.hex else { return }
+            self.identityService.pubkeyHex == keypair.publicKey.hex
+          else { return }
           try self.privatePreferenceStore.markPublished(event, keypair: keypair)
         }
       } catch {

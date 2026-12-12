@@ -33,14 +33,16 @@ enum SocialPostHTMLParser {
       || ogType?.contains("video") == true
       || medium?.contains("video") == true
       || twitterTitle?.contains("instagram video") == true
-      || twitterTitle?.contains("instagram reel") == true {
+      || twitterTitle?.contains("instagram reel") == true
+    {
       return .video
     }
 
     if ogType?.contains("photo") == true
       || ogType?.contains("image") == true
       || medium?.contains("photo") == true
-      || twitterTitle?.contains("instagram photo") == true {
+      || twitterTitle?.contains("instagram photo") == true
+    {
       return .nonVideo
     }
 
@@ -52,7 +54,8 @@ enum SocialPostHTMLParser {
     let authorName = normalizedText(json["author_name"] as? String)
     let imageURL: URL?
     if let raw = normalizedText(json["thumbnail_url"] as? String),
-      raw.lowercased().hasPrefix("https://") {
+      raw.lowercased().hasPrefix("https://")
+    {
       imageURL = URL(string: raw)
     } else {
       imageURL = nil
@@ -218,10 +221,12 @@ enum SocialPostHTMLParser {
 enum HTMLTagAttributeScanner {
   static func attributes(inTagsNamed tagName: String, html: String) -> [[String: String]] {
     let escapedTagName = NSRegularExpression.escapedPattern(for: tagName)
-    guard let tagRegex = try? NSRegularExpression(
-      pattern: #"<\s*\#(escapedTagName)\b[^>]*>"#,
-      options: [.caseInsensitive, .dotMatchesLineSeparators]
-    ) else {
+    guard
+      let tagRegex = try? NSRegularExpression(
+        pattern: #"<\s*\#(escapedTagName)\b[^>]*>"#,
+        options: [.caseInsensitive, .dotMatchesLineSeparators]
+      )
+    else {
       return []
     }
 
@@ -233,10 +238,12 @@ enum HTMLTagAttributeScanner {
   }
 
   private static func attributes(in tag: String) -> [String: String] {
-    guard let attributeRegex = try? NSRegularExpression(
-      pattern: #"([A-Za-z_:][-A-Za-z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+))"#,
-      options: [.dotMatchesLineSeparators]
-    ) else {
+    guard
+      let attributeRegex = try? NSRegularExpression(
+        pattern: #"([A-Za-z_:][-A-Za-z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+))"#,
+        options: [.dotMatchesLineSeparators]
+      )
+    else {
       return [:]
     }
 
@@ -264,10 +271,12 @@ enum HTMLTagAttributeScanner {
 
 enum HTMLScriptContentScanner {
   static func contents(in html: String) -> [String] {
-    guard let scriptRegex = try? NSRegularExpression(
-      pattern: #"<\s*script\b[^>]*>(.*?)<\s*/\s*script\s*>"#,
-      options: [.caseInsensitive, .dotMatchesLineSeparators]
-    ) else {
+    guard
+      let scriptRegex = try? NSRegularExpression(
+        pattern: #"<\s*script\b[^>]*>(.*?)<\s*/\s*script\s*>"#,
+        options: [.caseInsensitive, .dotMatchesLineSeparators]
+      )
+    else {
       return []
     }
 

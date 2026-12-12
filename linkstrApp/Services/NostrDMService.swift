@@ -349,7 +349,8 @@ extension NostrDMService {
         try relay.subscribe(with: followListFilter, subscriptionId: followListSubscriptionID)
       }
       if let keypair,
-        let filter = Filter(authors: [keypair.publicKey.hex], kinds: [PrivatePreferenceCodec.kind.rawValue], limit: 0) {
+        let filter = Filter(authors: [keypair.publicKey.hex], kinds: [PrivatePreferenceCodec.kind.rawValue], limit: 0)
+      {
         try relay.subscribe(with: filter, subscriptionId: privatePreferencesSubscriptionID)
       }
       restartHistory(on: relay)

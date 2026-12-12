@@ -6,7 +6,8 @@ import XCTest
 
 extension AppSessionMutationTests {
   func testDeleteSessionPurgesLocalSessionDataAndPersistsTombstoneWhenNostrIsDisabled()
-    async throws {
+    async throws
+  {
     let (session, container) = try makeSession()
     try session.identityService.createNewIdentity()
     let myPubkey = try XCTUnwrap(session.identityService.pubkeyHex)
@@ -63,7 +64,8 @@ extension AppSessionMutationTests {
   }
 
   func testDeleteSessionAwaitingRelayBroadcastsDeleteAndRelayDeletionToKnownFormerMembers()
-    async throws {
+    async throws
+  {
     var capturedRecipients: [String] = []
     var capturedPayload: LinkstrPayload?
     var publishedDeletionEvent: NostrEvent?

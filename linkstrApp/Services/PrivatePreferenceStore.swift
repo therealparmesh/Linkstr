@@ -12,16 +12,21 @@ final class PrivatePreferenceStore {
   }
 
   func records(ownerPubkey: String, pendingOnly: Bool = false) throws -> [PrivatePreferenceEntity] {
-    try context.fetch(FetchDescriptor<PrivatePreferenceEntity>(predicate: #Predicate {
-      $0.ownerPubkey == ownerPubkey && (!pendingOnly || $0.needsPublish)
-    }))
+    try context.fetch(
+      FetchDescriptor<PrivatePreferenceEntity>(
+        predicate: #Predicate {
+          $0.ownerPubkey == ownerPubkey && (!pendingOnly || $0.needsPublish)
+        }))
   }
 
   func record(for preference: PrivatePreference, keypair: Keypair) throws -> PrivatePreferenceEntity? {
     let storageID = "\(keypair.publicKey.hex):\(codec.identifier(for: preference, keypair: keypair))"
-    return try context.fetch(FetchDescriptor<PrivatePreferenceEntity>(predicate: #Predicate {
-      $0.storageID == storageID
-    })).first
+    return try context.fetch(
+      FetchDescriptor<PrivatePreferenceEntity>(
+        predicate: #Predicate {
+          $0.storageID == storageID
+        })
+    ).first
   }
 
   func save(
@@ -45,8 +50,9 @@ final class PrivatePreferenceStore {
     if let previous = try existing?.event() {
       if previous.id == event.id, existing?.needsPublish == false { return preference }
       // NIP-01 keeps the lowest event ID when addressable events have equal timestamps.
-      guard event.createdAt > previous.createdAt
-        || (event.createdAt == previous.createdAt && event.id <= previous.id)
+      guard
+        event.createdAt > previous.createdAt
+          || (event.createdAt == previous.createdAt && event.id <= previous.id)
       else { return nil }
     }
     try persist(event, existing: existing, needsPublish: false)
@@ -62,7 +68,8 @@ final class PrivatePreferenceStore {
   func markPublished(_ event: NostrEvent, keypair: Keypair) throws {
     let preference = try codec.preference(from: event, keypair: keypair)
     guard let record = try record(for: preference, keypair: keypair),
-      try record.event().id == event.id else { return }
+      try record.event().id == event.id
+    else { return }
     record.needsPublish = false
     do {
       try context.save()

@@ -94,7 +94,8 @@ final class PushAPIClient {
   }
 
   func registerDevice(_ registration: PushDeviceRegistration, signedBy keypair: Keypair)
-    async throws {
+    async throws
+  {
     try await performRequest(
       path: "/v1/devices/register",
       method: "POST",
@@ -116,7 +117,8 @@ final class PushAPIClient {
   }
 
   func syncArchiveState(_ state: PushArchiveState, signedBy keypair: Keypair)
-    async throws {
+    async throws
+  {
     try await performRequest(
       path: "/v1/conversations/archive-state",
       method: "PUT",

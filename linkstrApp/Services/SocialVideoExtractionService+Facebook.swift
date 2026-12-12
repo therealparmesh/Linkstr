@@ -24,7 +24,8 @@ extension SocialVideoExtractionService {
     }
 
     if budget.permitsAttempt,
-      SocialURLHeuristics.facebookVideoID(from: sourceURL) != nil {
+      SocialURLHeuristics.facebookVideoID(from: sourceURL) != nil
+    {
       let fallbackResult = await extractViaGenericSniff(
         sourceURL: sourceURL,
         budget: budget
@@ -53,13 +54,15 @@ extension SocialVideoExtractionService {
     var pageURLs = [sourceURL]
     if let videoID = SocialURLHeuristics.facebookVideoID(from: sourceURL),
       let mobileReelURL = URL(string: "https://m.facebook.com/reel/\(videoID)/"),
-      mobileReelURL != sourceURL {
+      mobileReelURL != sourceURL
+    {
       pageURLs.append(mobileReelURL)
     }
 
     for pageURL in pageURLs {
-      guard let page = await SocialMediaPageLoader.load(
-        pageURL, userAgent: Self.mobileUserAgent),
+      guard
+        let page = await SocialMediaPageLoader.load(
+          pageURL, userAgent: Self.mobileUserAgent),
         let html = page.html
       else {
         continue
@@ -143,7 +146,8 @@ actor URLCanonicalizationService {
     }
 
     if SocialURLHeuristics.isTikTokShortURL(sourceURL),
-      let tikTokCanonicalURL = await resolvedTikTokPostURL(from: sourceURL) {
+      let tikTokCanonicalURL = await resolvedTikTokPostURL(from: sourceURL)
+    {
       return tikTokCanonicalURL
     }
 
@@ -235,7 +239,8 @@ actor URLCanonicalizationService {
   static func canonicalFacebookURL(pageFinalURL: URL, html: String?) -> URL? {
     if let html,
       let candidateURL = facebookCanonicalCandidateURL(fromHTML: html),
-      let canonicalURL = canonicalFacebookURL(from: candidateURL) {
+      let canonicalURL = canonicalFacebookURL(from: candidateURL)
+    {
       return canonicalURL
     }
     return canonicalFacebookURL(from: pageFinalURL)
@@ -263,8 +268,9 @@ actor URLCanonicalizationService {
   static func facebookCanonicalCandidateURL(fromHTML html: String) -> URL? {
     let metaCandidates = HTMLTagAttributeScanner.attributes(inTagsNamed: "meta", html: html)
       .compactMap { attributes -> String? in
-        guard let property = attributes["property"]?
-          .trimmingCharacters(in: .whitespacesAndNewlines),
+        guard
+          let property = attributes["property"]?
+            .trimmingCharacters(in: .whitespacesAndNewlines),
           property.caseInsensitiveCompare("og:url") == .orderedSame
         else {
           return nil

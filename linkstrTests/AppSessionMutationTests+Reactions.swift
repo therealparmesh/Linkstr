@@ -178,7 +178,8 @@ extension AppSessionMutationTests {
   }
 
   private func insertReactionTarget(container: ModelContainer, owner: String) throws
-    -> SessionMessageEntity {
+    -> SessionMessageEntity
+  {
     let sessionEntity = try insertSessionFixture(
       in: container.mainContext, ownerPubkey: owner, createdByPubkey: owner, memberPubkeys: [owner]
     )

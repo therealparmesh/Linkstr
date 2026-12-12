@@ -39,9 +39,13 @@ extension AppSessionPresentationTests {
     ]
     for value in ["updated", "", "updated again"] {
       let notifications = fields.map { name, read in
-        _ = read() // Warm the cache before SwiftUI subscribes on a later render.
+        _ = read()  // Warm the cache before SwiftUI subscribes on a later render.
         let notification = expectation(description: "\(name) changed to \(value)")
-        withObservationTracking { _ = read() } onChange: { notification.fulfill() }
+        withObservationTracking {
+          _ = read()
+        } onChange: {
+          notification.fulfill()
+        }
         return notification
       }
       let optionalValue = value.isEmpty ? nil : value

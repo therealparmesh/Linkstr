@@ -123,7 +123,8 @@ extension SocialVideoExtractionService {
 
     let matchesExpectedPost =
       SocialURLHeuristics.instagramPostID(from: page.finalURL) == expectedPostID
-    let mediaKind = matchesExpectedPost
+    let mediaKind =
+      matchesExpectedPost
       ? SocialPostHTMLParser.instagramMediaKind(from: html)
       : .unknown
     var videoURLs = Self.extractInstagramPageVideoURLs(
@@ -212,7 +213,8 @@ extension SocialVideoExtractionService {
         if let graphData = payload["gql_data"] as? [String: Any],
           let media = graphData["shortcode_media"] as? [String: Any],
           let postID = (media["code"] as? String) ?? (media["shortcode"] as? String),
-          postID == expectedPostID {
+          postID == expectedPostID
+        {
           return (
             normalizedInstagramVideoURLs(
               from: instagramVideoURLStrings(inVerifiedMedia: media)
@@ -225,7 +227,8 @@ extension SocialVideoExtractionService {
           let postID = (embedContext["code"] as? String)
             ?? (embedContext["shortcode"] as? String),
           postID == expectedPostID,
-          embedContext["type"] as? String == "GraphImage" {
+          embedContext["type"] as? String == "GraphImage"
+        {
           return ([], .nonVideo)
         }
       }
@@ -251,7 +254,8 @@ extension SocialVideoExtractionService {
     let type = media["__typename"] as? String
     let childVideoFlags = instagramSidecarVideoFlags(in: media)
     if type == "GraphVideo" || media["is_video"] as? Bool == true
-      || childVideoFlags.contains(true) {
+      || childVideoFlags.contains(true)
+    {
       return .video
     }
     if type == "GraphImage" || (type == "GraphSidecar" && !childVideoFlags.isEmpty) {
@@ -312,7 +316,8 @@ extension SocialVideoExtractionService {
   private static func instagramVideoURLStrings(
     inVerifiedMedia media: [String: Any]
   ) -> [String] {
-    var urls = (media["video_versions"] as? [[String: Any]])?
+    var urls =
+      (media["video_versions"] as? [[String: Any]])?
       .compactMap { $0["url"] as? String } ?? []
     if let videoURL = media["video_url"] as? String {
       urls.append(videoURL)
@@ -323,9 +328,11 @@ extension SocialVideoExtractionService {
     }
 
     if let sidecar = media["edge_sidecar_to_children"] as? [String: Any],
-      let edges = sidecar["edges"] as? [[String: Any]] {
-      urls.append(contentsOf: edges.compactMap { $0["node"] as? [String: Any] }
-        .flatMap { instagramVideoURLStrings(inVerifiedMedia: $0) })
+      let edges = sidecar["edges"] as? [[String: Any]]
+    {
+      urls.append(
+        contentsOf: edges.compactMap { $0["node"] as? [String: Any] }
+          .flatMap { instagramVideoURLStrings(inVerifiedMedia: $0) })
     }
 
     return urls
@@ -341,9 +348,10 @@ extension SocialVideoExtractionService {
     var urls: [URL] = []
 
     for attributes in HTMLTagAttributeScanner.attributes(inTagsNamed: "meta", html: html) {
-      guard let property = attributes["property"]?
-        .trimmingCharacters(in: .whitespacesAndNewlines)
-        .lowercased(),
+      guard
+        let property = attributes["property"]?
+          .trimmingCharacters(in: .whitespacesAndNewlines)
+          .lowercased(),
         videoProperties.contains(property),
         let raw = attributes["content"]
       else { continue }

@@ -91,7 +91,8 @@ extension AppSession {
       composeError = nil
     } catch {
       guard !Task.isCancelled, identityService.pubkeyHex == draft.ownerPubkey,
-        nostrService === sourceService else { return }
+        nostrService === sourceService
+      else { return }
       NSLog("Session relay deletion request failed: \(error.localizedDescription)")
       composeError = "session deleted, but older relay copies of its posts may remain."
     }

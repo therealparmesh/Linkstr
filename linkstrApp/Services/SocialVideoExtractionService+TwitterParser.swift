@@ -66,7 +66,8 @@ enum TwitterStatusResponseParser {
 
   private static func previewTitle(from json: [String: Any]) -> String? {
     if let tweet = json["tweet"] as? [String: Any],
-      let author = tweet["author"] as? [String: Any] {
+      let author = tweet["author"] as? [String: Any]
+    {
       return formattedPreviewTitle(
         name: author["name"] as? String,
         screenName: author["screen_name"] as? String
@@ -104,18 +105,21 @@ enum TwitterStatusResponseParser {
 
   private static func previewImageURL(from json: [String: Any]) -> URL? {
     if let tweet = json["tweet"] as? [String: Any],
-      let media = tweet["media"] as? [String: Any] {
+      let media = tweet["media"] as? [String: Any]
+    {
       let preferredKeys = ["photos", "all", "videos", "media", "items"]
       for key in preferredKeys {
         if let entries = media[key] as? [[String: Any]],
-          let url = firstPreviewURL(in: entries) {
+          let url = firstPreviewURL(in: entries)
+        {
           return url
         }
       }
     }
 
     if let entries = json["media_extended"] as? [[String: Any]],
-      let url = firstPreviewURL(in: entries) {
+      let url = firstPreviewURL(in: entries)
+    {
       return url
     }
 

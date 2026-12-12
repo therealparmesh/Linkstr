@@ -9,3 +9,9 @@ excluded:
 
 strict: true
 reporter: xcode
+
+# swift-format places the brace on its own line after a wrapped declaration or condition.
+opening_brace:
+  ignore_multiline_statement_conditions: true
+  ignore_multiline_function_signatures: true
+  ignore_multiline_type_headers: true

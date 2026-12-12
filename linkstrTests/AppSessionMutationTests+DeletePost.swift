@@ -6,7 +6,8 @@ import XCTest
 
 extension AppSessionMutationTests {
   func testDeletePostClearsLocalRootReactionsAndPersistsDeletionWatermarkWhenNostrIsDisabled()
-    async throws {
+    async throws
+  {
     let (session, container) = try makeSession()
     try session.identityService.createNewIdentity()
     let myPubkey = try XCTUnwrap(session.identityService.pubkeyHex)
@@ -51,7 +52,8 @@ extension AppSessionMutationTests {
   }
 
   func testDeletePostAwaitingRelayUsesStoredGiftWrapIDsAndBroadcastsToKnownFormerMembers()
-    async throws {
+    async throws
+  {
     var capturedRecipients: [String] = []
     var publishedDeletionEvent: NostrEvent?
     let (session, container) = try makeSession(

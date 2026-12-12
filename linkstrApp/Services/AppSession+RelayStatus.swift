@@ -12,12 +12,14 @@ extension AppSession {
 
   func reportMutationError(_ error: Error, ownerPubkey: String, sourceService: NostrDMService) {
     guard !Task.isCancelled, !(error is CancellationError),
-      identityService.pubkeyHex == ownerPubkey, nostrService === sourceService else { return }
+      identityService.pubkeyHex == ownerPubkey, nostrService === sourceService
+    else { return }
     report(error: error)
   }
 
   func nextPublicationTimestamp(after updatedAt: Date?, subject: String, publicationOverridden: Bool)
-    async throws -> Int64 {
+    async throws -> Int64
+  {
     let next = Int64(updatedAt?.timeIntervalSince1970 ?? 0) + 1
     let now = Int64(Date.now.timeIntervalSince1970)
     if isRelayPublicationEnabledForCurrentProcess(), !publicationOverridden, next > now {
@@ -104,7 +106,8 @@ extension AppSession {
   func clearRelaySendBlockingErrorIfPresent() {
     if composeError == relayOfflineMessage
       || composeError == noEnabledRelaysMessage
-      || composeError == relayReadOnlyMessage {
+      || composeError == relayReadOnlyMessage
+    {
       composeError = nil
     }
   }
@@ -148,11 +151,13 @@ extension AppSession {
 
     // Keep the last failure readable while a reconnect attempt is in progress.
     let previousMessage = relayRuntimeStatusByURL[relayURL]?.message
-    let normalizedMessage = normalizedRelayStatusMessage(message)
+    let normalizedMessage =
+      normalizedRelayStatusMessage(message)
       ?? (status == .connecting || status == .disconnected || status == .failed ? previousMessage : nil)
     if let existing = relayRuntimeStatusByURL[relayURL],
       existing.status == status,
-      existing.message == normalizedMessage {
+      existing.message == normalizedMessage
+    {
       return
     }
 
@@ -233,7 +238,8 @@ extension AppSession {
     switch relayConnectivityState(for: enabledRelays) {
     case .noEnabledRelays:
       if let hasConnectedRelaysOverride = testingOverrides.hasConnectedRelays,
-        hasConnectedRelaysOverride() {
+        hasConnectedRelaysOverride()
+      {
         return .ready
       }
       return .blocked(message: noEnabledRelaysMessage)
@@ -243,7 +249,8 @@ extension AppSession {
       return .ready
     case .connecting, .offline:
       if let hasConnectedRelaysOverride = testingOverrides.hasConnectedRelays,
-        hasConnectedRelaysOverride() {
+        hasConnectedRelaysOverride()
+      {
         return .ready
       }
       return .waitingForConnection
@@ -262,7 +269,8 @@ extension AppSession {
 
     while true {
       guard !Task.isCancelled, identityService.pubkeyHex == owner,
-        nostrService === sourceService else { return false }
+        nostrService === sourceService
+      else { return false }
       switch relaySendWaitState() {
       case .ready:
         clearRelaySendBlockingErrorIfPresent()

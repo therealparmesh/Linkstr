@@ -18,15 +18,18 @@ extension LinkstrBackup {
     result.posts = try merge(posts, incoming.posts, key: \.id) { local, remote in
       guard local.sessionID == remote.sessionID, local.sender == remote.sender,
         local.receiver == remote.receiver, local.url == remote.url,
-        local.timestamp == remote.timestamp else { throw BackupError.conflict }
+        local.timestamp == remote.timestamp
+      else { throw BackupError.conflict }
       var post = local
       if let editedAt = remote.noteEditedAt,
-        Self.newerState(editedAt, remote.noteEditEventID, than: local.noteEditedAt, local.noteEditEventID) {
+        Self.newerState(editedAt, remote.noteEditEventID, than: local.noteEditedAt, local.noteEditEventID)
+      {
         post.note = remote.note
         post.noteEditedAt = editedAt
         post.noteEditEventID = remote.noteEditEventID
       } else if local.noteEditedAt == remote.noteEditedAt,
-        local.noteEditEventID == remote.noteEditEventID, local.note != remote.note {
+        local.noteEditEventID == remote.noteEditEventID, local.note != remote.note
+      {
         throw BackupError.conflict
       }
       post.readAt = local.readAt ?? remote.readAt
@@ -51,8 +54,9 @@ extension LinkstrBackup {
   }
 
   private static func newerMembership(_ incoming: Session, than local: Session) -> Bool {
-    newerState(incoming.membershipDate ?? incoming.createdAt, incoming.membershipID,
-               than: local.membershipDate, local.membershipID)
+    newerState(
+      incoming.membershipDate ?? incoming.createdAt, incoming.membershipID,
+      than: local.membershipDate, local.membershipID)
   }
 
   static func newerState(_ date: Date, _ id: String?, than previous: Date?, _ previousID: String?) -> Bool {
@@ -87,9 +91,10 @@ extension LinkstrBackup {
     let selectedBySession = Dictionary(grouping: selected.values, by: \.sessionID)
     members = []
     for session in sessions {
-      let useIncoming = newSessions[session.id].map { remote in
-        oldSessions[session.id].map { Self.newerMembership(remote, than: $0) } ?? true
-      } ?? false
+      let useIncoming =
+        newSessions[session.id].map { remote in
+          oldSessions[session.id].map { Self.newerMembership(remote, than: $0) } ?? true
+        } ?? false
       let winners = useIncoming ? newMembers[session.id, default: []] : oldMembers[session.id, default: []]
       let winnerByKey = Dictionary(uniqueKeysWithValues: winners.map { ($0.pubkey, $0) })
       for var member in selectedBySession[session.id, default: []] {
@@ -124,14 +129,18 @@ extension LinkstrBackup {
   }
 
   private mutating func mergeContacts(local: LinkstrBackup, incoming: LinkstrBackup) {
-    let takeFollows = incoming.account?.followDate.map {
-      Self.newerReplaceable($0, incoming.account?.followID,
-                            than: local.account?.followDate, local.account?.followID)
-    } ?? (local.account?.followDate == nil && local.contacts.isEmpty)
-    let takeProfile = incoming.account?.profileDate.map {
-      Self.newerReplaceable($0, incoming.account?.profileID,
-                            than: local.account?.profileDate, local.account?.profileID)
-    } ?? false
+    let takeFollows =
+      incoming.account?.followDate.map {
+        Self.newerReplaceable(
+          $0, incoming.account?.followID,
+          than: local.account?.followDate, local.account?.followID)
+      } ?? (local.account?.followDate == nil && local.contacts.isEmpty)
+    let takeProfile =
+      incoming.account?.profileDate.map {
+        Self.newerReplaceable(
+          $0, incoming.account?.profileID,
+          than: local.account?.profileDate, local.account?.profileID)
+      } ?? false
     account = local.account ?? incoming.account
     if takeFollows {
       account?.followDate = incoming.account?.followDate
@@ -149,7 +158,8 @@ extension LinkstrBackup {
       var contact = old
       contact.alias = old.alias ?? new.alias
       if let date = new.profileDate,
-        Self.newerReplaceable(date, new.profileID, than: old.profileDate, old.profileID) {
+        Self.newerReplaceable(date, new.profileID, than: old.profileDate, old.profileID)
+      {
         contact.profileName = new.profileName
         contact.profileDate = date
         contact.profileID = new.profileID

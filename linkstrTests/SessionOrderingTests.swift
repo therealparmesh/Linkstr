@@ -23,9 +23,10 @@ final class SessionOrderingTests: AppSessionTestCase {
 
     XCTAssertTrue(created)
     XCTAssertEqual(target.membershipStateUpdatedAt, timestamp)
-    XCTAssertTrue(try session.messageStore.isMemberActive(
-      sessionID: target.sessionID, ownerPubkey: owner, memberPubkey: owner, at: timestamp
-    ))
+    XCTAssertTrue(
+      try session.messageStore.isMemberActive(
+        sessionID: target.sessionID, ownerPubkey: owner, memberPubkey: owner, at: timestamp
+      ))
   }
 
   func testSequentialMembershipUpdatesKeepTheirOrderOnTheWire() async throws {
@@ -82,14 +83,15 @@ final class SessionOrderingTests: AppSessionTestCase {
       await fulfillment(of: [started], timeout: asyncExpectationTimeoutSeconds)
       let payload = try XCTUnwrap(sent)
       let timestamp = payload.timestamp + (newerSnapshot ? 10 : 0)
-      let outcome = session.persistIncomingSessionMembers(ReceivedDirectMessage(
-        eventID: newerSnapshot ? "remote-update" : "local-update", transportEventID: nil, senderPubkey: owner,
-        payload: LinkstrPayload(
-          conversationID: target.sessionID, rootID: "update", kind: .sessionMembers,
-          url: nil, note: nil, timestamp: timestamp, sessionName: newerSnapshot ? "Remote" : "Local",
-          memberPubkeys: [owner]
-        ), createdAt: Date(timeIntervalSince1970: TimeInterval(timestamp)), source: .historical
-      ))
+      let outcome = session.persistIncomingSessionMembers(
+        ReceivedDirectMessage(
+          eventID: newerSnapshot ? "remote-update" : "local-update", transportEventID: nil, senderPubkey: owner,
+          payload: LinkstrPayload(
+            conversationID: target.sessionID, rootID: "update", kind: .sessionMembers,
+            url: nil, note: nil, timestamp: timestamp, sessionName: newerSnapshot ? "Remote" : "Local",
+            memberPubkeys: [owner]
+          ), createdAt: Date(timeIntervalSince1970: TimeInterval(timestamp)), source: .historical
+        ))
       release?.resume()
       let didUpdate = await publication.value
 

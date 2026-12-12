@@ -35,7 +35,11 @@ final class MetadataLifetimeTests: AppSessionTestCase {
     try container.mainContext.save()
     let previousTaskID = post.encryptedThumbnailURL
     let changed = expectation(description: "thumbnail view reloads")
-    withObservationTracking { _ = post.encryptedThumbnailURL } onChange: { changed.fulfill() }
+    withObservationTracking {
+      _ = post.encryptedThumbnailURL
+    } onChange: {
+      changed.fulfill()
+    }
 
     let result = await session.refreshPostMetadata(post)
 
@@ -51,7 +55,9 @@ final class MetadataLifetimeTests: AppSessionTestCase {
       var release: CheckedContinuation<LinkPreviewData?, Never>?
       let started = expectation(description: "manual preview started")
       let (session, container) = try makeSession(fetchLinkPreview: { _ in
-        await withCheckedContinuation { release = $0; started.fulfill() }
+        await withCheckedContinuation {
+          release = $0; started.fulfill()
+        }
       })
       try session.identityService.createNewIdentity()
       let owner = try XCTUnwrap(session.identityService.pubkeyHex)
@@ -93,9 +99,13 @@ final class MetadataLifetimeTests: AppSessionTestCase {
     let (session, container) = try makeSession(fetchLinkPreview: { url in
       switch url {
       case "old":
-        return await withCheckedContinuation { oldRelease = $0; oldStarted.fulfill() }
+        return await withCheckedContinuation {
+          oldRelease = $0; oldStarted.fulfill()
+        }
       case "new":
-        return await withCheckedContinuation { newRelease = $0; newStarted.fulfill() }
+        return await withCheckedContinuation {
+          newRelease = $0; newStarted.fulfill()
+        }
       default:
         if newIsWaiting { overtookNewRequest.fulfill() }
         return LinkPreviewData(title: "queued preview", thumbnailPath: nil)

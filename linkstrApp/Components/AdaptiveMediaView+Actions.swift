@@ -131,13 +131,15 @@ extension AdaptiveMediaView {
 
   var reservesNativeControlsSpace: Bool {
     guard localPlaybackMode == .localPreferred else { return false }
-    return isShowingNativePlayer || (extractionState == nil
-      && (effectiveMediaStrategy == .directVideo || effectiveMediaStrategy.allowsLocalPlaybackToggle))
+    return isShowingNativePlayer
+      || (extractionState == nil
+        && (effectiveMediaStrategy == .directVideo || effectiveMediaStrategy.allowsLocalPlaybackToggle))
   }
 
   var saveVideoAction: (() -> Void)? {
     guard let media = cachedLocalMedia ?? readyPlaybackMedia,
-      let fileURL = exportableLocalMediaURL(for: media) else { return nil }
+      let fileURL = exportableLocalMediaURL(for: media)
+    else { return nil }
     return {
       exportTarget = LocalMediaExportTarget(fileURL: fileURL)
     }
@@ -156,7 +158,8 @@ extension AdaptiveMediaView {
       let top = watchInsets.top + LinkstrTheme.compactSpacing
       let bottom = watchInsets.bottom + postControlsReservedHeight + LinkstrTheme.compactSpacing
       let height = max(1, proxy.size.height - top - bottom)
-      let insetWidth = min(proxy.size.width, LinkstrTheme.readableContentMaxWidth)
+      let insetWidth =
+        min(proxy.size.width, LinkstrTheme.readableContentMaxWidth)
         - LinkstrTheme.screenHorizontalPadding * 2
       let size = CGSize(width: max(1, edgeToEdge ? proxy.size.width : insetWidth), height: height)
       content(size)

@@ -52,7 +52,8 @@ struct LinkstrQRScannerSheet: View {
     }
     .onChange(of: scenePhase) { _, phase in
       if phase == .active, cameraAccessState == .denied,
-        AVCaptureDevice.authorizationStatus(for: .video) == .authorized {
+        AVCaptureDevice.authorizationStatus(for: .video) == .authorized
+      {
         cameraAccessState = .authorized
       }
     }

@@ -27,15 +27,18 @@ extension LinkstrBackup {
 
   func replaceAccount(in context: ModelContext) throws -> Set<URL> {
     let owner = owner
-    let existingPosts = try context.fetch(FetchDescriptor<SessionMessageEntity>(predicate: #Predicate {
-      $0.ownerPubkey == owner
-    }))
+    let existingPosts = try context.fetch(
+      FetchDescriptor<SessionMessageEntity>(
+        predicate: #Predicate {
+          $0.ownerPubkey == owner
+        }))
     let cachedPosts = Dictionary(uniqueKeysWithValues: existingPosts.map { ($0.eventID, CachedPost($0)) })
-    let files = Set(existingPosts.flatMap { row in
-      [row.thumbnailURL, row.cachedMediaPath].compactMap {
-        ManagedLocalFileScope.shared.managedFileURL(fromPath: $0)
-      }
-    })
+    let files = Set(
+      existingPosts.flatMap { row in
+        [row.thumbnailURL, row.cachedMediaPath].compactMap {
+          ManagedLocalFileScope.shared.managedFileURL(fromPath: $0)
+        }
+      })
     try deleteRecords(in: context)
     let state = AccountStateEntity(ownerPubkey: owner)
     state.hasRestoredBackup = true
@@ -92,36 +95,42 @@ extension LinkstrBackup {
 
   private func insertSessions(in context: ModelContext) throws {
     for session in sessions {
-      context.insert(try SessionEntity(
-        ownerPubkey: owner, sessionID: session.id, name: session.name, createdByPubkey: session.creator,
-        createdAt: session.createdAt, updatedAt: session.updatedAt, isArchived: session.archived,
-        membershipStateUpdatedAt: session.membershipDate, membershipStateEventID: session.membershipID))
+      context.insert(
+        try SessionEntity(
+          ownerPubkey: owner, sessionID: session.id, name: session.name, createdByPubkey: session.creator,
+          createdAt: session.createdAt, updatedAt: session.updatedAt, isArchived: session.archived,
+          membershipStateUpdatedAt: session.membershipDate, membershipStateEventID: session.membershipID))
     }
     for member in members {
-      context.insert(try SessionMemberEntity(
-        ownerPubkey: owner, sessionID: member.sessionID, memberPubkey: member.pubkey,
-        isActive: member.active, createdAt: member.createdAt, updatedAt: member.updatedAt))
+      context.insert(
+        try SessionMemberEntity(
+          ownerPubkey: owner, sessionID: member.sessionID, memberPubkey: member.pubkey,
+          isActive: member.active, createdAt: member.createdAt, updatedAt: member.updatedAt))
     }
     for interval in intervals {
-      context.insert(try SessionMemberIntervalEntity(
-        ownerPubkey: owner, sessionID: interval.sessionID, memberPubkey: interval.pubkey,
-        startAt: interval.start, endAt: interval.end))
+      context.insert(
+        try SessionMemberIntervalEntity(
+          ownerPubkey: owner, sessionID: interval.sessionID, memberPubkey: interval.pubkey,
+          startAt: interval.start, endAt: interval.end))
     }
     for reaction in reactions {
-      context.insert(try SessionReactionEntity(
-        ownerPubkey: owner, sessionID: reaction.sessionID, postID: reaction.postID,
-        emoji: reaction.emoji, senderPubkey: reaction.pubkey, isActive: reaction.active,
-        updatedAt: reaction.updatedAt, eventID: reaction.eventID))
+      context.insert(
+        try SessionReactionEntity(
+          ownerPubkey: owner, sessionID: reaction.sessionID, postID: reaction.postID,
+          emoji: reaction.emoji, senderPubkey: reaction.pubkey, isActive: reaction.active,
+          updatedAt: reaction.updatedAt, eventID: reaction.eventID))
     }
     for deletion in deletions {
       if let postID = deletion.postID {
-        context.insert(try SessionPostDeletionEntity(
-          ownerPubkey: owner, sessionID: deletion.sessionID, rootID: postID,
-          deletedByPubkey: deletion.pubkey, updatedAt: deletion.updatedAt, eventID: deletion.eventID))
+        context.insert(
+          try SessionPostDeletionEntity(
+            ownerPubkey: owner, sessionID: deletion.sessionID, rootID: postID,
+            deletedByPubkey: deletion.pubkey, updatedAt: deletion.updatedAt, eventID: deletion.eventID))
       } else {
-        context.insert(try SessionDeletionTombstoneEntity(
-          ownerPubkey: owner, sessionID: deletion.sessionID, deletedByPubkey: deletion.pubkey,
-          updatedAt: deletion.updatedAt, eventID: deletion.eventID))
+        context.insert(
+          try SessionDeletionTombstoneEntity(
+            ownerPubkey: owner, sessionID: deletion.sessionID, deletedByPubkey: deletion.pubkey,
+            updatedAt: deletion.updatedAt, eventID: deletion.eventID))
       }
     }
   }
@@ -136,15 +145,19 @@ extension LinkstrBackup {
       context.insert(row)
     }
     for follow in follows {
-      context.insert(FollowRelationshipEntity(ownerPubkey: owner, incoming: ReceivedFollowList(
-        eventID: follow.eventID, authorPubkey: follow.pubkey,
-        followedPubkeys: follow.follows ? [owner] : [], createdAt: follow.updatedAt)))
+      context.insert(
+        FollowRelationshipEntity(
+          ownerPubkey: owner,
+          incoming: ReceivedFollowList(
+            eventID: follow.eventID, authorPubkey: follow.pubkey,
+            followedPubkeys: follow.follows ? [owner] : [], createdAt: follow.updatedAt)))
     }
     for preference in preferences {
       let event = try JSONDecoder().decode(NostrEvent.self, from: preference.event)
       guard let identifier = event.firstValueForRawTagName("d") else { throw BackupError.invalidFile }
-      context.insert(try PrivatePreferenceEntity(
-        event: event, identifier: identifier, needsPublish: preference.pending))
+      context.insert(
+        try PrivatePreferenceEntity(
+          event: event, identifier: identifier, needsPublish: preference.pending))
     }
   }
 
@@ -197,9 +210,11 @@ actor BackupWorker {
 
   func pendingActivation(in container: ModelContainer) throws -> BackupActivation? {
     let context = ModelContext(container)
-    let records = try context.fetch(FetchDescriptor<AccountStateEntity>(predicate: #Predicate {
-      $0.pendingRestoreActivation != nil
-    }))
+    let records = try context.fetch(
+      FetchDescriptor<AccountStateEntity>(
+        predicate: #Predicate {
+          $0.pendingRestoreActivation != nil
+        }))
     guard let record = records.first else { return nil }
     guard records.count == 1,
       let plaintext = try LocalDataCrypto.shared.decryptStringStrict(
@@ -207,16 +222,19 @@ actor BackupWorker {
     else { throw BackupError.invalidFile }
     let activation = try JSONDecoder().decode(BackupActivation.self, from: Data(plaintext.utf8))
     guard Keypair(nsec: activation.nsec)?.publicKey.hex == record.ownerPubkey,
-      activation.owner == record.ownerPubkey else { throw BackupError.invalidFile }
+      activation.owner == record.ownerPubkey
+    else { throw BackupError.invalidFile }
     return activation
   }
 
   func finishActivation(owner: String, in container: ModelContainer) throws {
     let context = ModelContext(container)
     context.autosaveEnabled = false
-    let records = try context.fetch(FetchDescriptor<AccountStateEntity>(predicate: #Predicate {
-      $0.ownerPubkey == owner
-    }))
+    let records = try context.fetch(
+      FetchDescriptor<AccountStateEntity>(
+        predicate: #Predicate {
+          $0.ownerPubkey == owner
+        }))
     guard let record = records.first else { throw BackupError.invalidFile }
     record.pendingRestoreActivation = nil
     try context.save()

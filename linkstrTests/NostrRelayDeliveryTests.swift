@@ -70,17 +70,20 @@ final class NostrRelayDeliveryTests: XCTestCase {
     await task?.value
     XCTAssertEqual(delivered, [1])
 
-    service.start(keypair: owner, relayURLs: [], onIncoming: { delivered.append($0.payload.timestamp) },
-                  onRelayStatus: { _, _, _ in })
+    service.start(
+      keypair: owner, relayURLs: [], onIncoming: { delivered.append($0.payload.timestamp) },
+      onRelayStatus: { _, _, _ in })
     try await NostrEventTestSupport.deliver(first, to: service)
     try await NostrEventTestSupport.deliver(second, to: service)
     XCTAssertEqual(delivered, [1, 2])
 
-    service.start(keypair: other, relayURLs: [], onIncoming: { _ in XCTFail("wrong account") },
-                  onRelayStatus: { _, _, _ in })
+    service.start(
+      keypair: other, relayURLs: [], onIncoming: { _ in XCTFail("wrong account") },
+      onRelayStatus: { _, _, _ in })
     try await NostrEventTestSupport.deliver(first, to: service)
-    service.start(keypair: owner, relayURLs: [], onIncoming: { delivered.append($0.payload.timestamp) },
-                  onRelayStatus: { _, _, _ in })
+    service.start(
+      keypair: owner, relayURLs: [], onIncoming: { delivered.append($0.payload.timestamp) },
+      onRelayStatus: { _, _, _ in })
     try await NostrEventTestSupport.deliver(first, to: service)
     XCTAssertEqual(delivered, [1, 2, 1])
   }

@@ -157,7 +157,8 @@ final class SessionMutationLifetimeTests: AppSessionTestCase {
   }
 
   private func insertTargets(in container: ModelContainer, owner: String, transportIDs: [String] = []) throws
-    -> (SessionEntity, SessionMessageEntity) {
+    -> (SessionEntity, SessionMessageEntity)
+  {
     let target = try insertSessionFixture(
       in: container.mainContext, ownerPubkey: owner, createdByPubkey: owner, memberPubkeys: [owner]
     )

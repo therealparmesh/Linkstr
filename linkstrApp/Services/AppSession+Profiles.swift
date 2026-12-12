@@ -33,7 +33,8 @@ extension AppSession {
     }
     if let chosenName = preferredChosenName(for: contact),
       names.contains(where: { $0.localizedCaseInsensitiveCompare(chosenName) == .orderedSame })
-        == false {
+        == false
+    {
       names.append(chosenName)
     }
     return names
@@ -73,7 +74,8 @@ extension AppSession {
         currentEventID: existing.eventID,
         incomingUpdatedAt: createdAt,
         incomingEventID: normalizedEventID
-      ) {
+      )
+    {
       return
     }
     let profile = KnownProfileSnapshot(
@@ -161,7 +163,8 @@ extension AppSession {
         remoteProfileRetryAfter.removeValue(forKey: key)
       }
       let requestID = UUID()
-      let didRequest = testingOverrides.requestProfileMetadata?(keys)
+      let didRequest =
+        testingOverrides.requestProfileMetadata?(keys)
         ?? nostrService.requestProfileMetadata(pubkeyHexes: keys, requestID: requestID)
       guard didRequest else { return }
       pendingRemoteProfilePubkeys.subtract(keys)

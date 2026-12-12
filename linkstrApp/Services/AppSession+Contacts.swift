@@ -76,7 +76,8 @@ extension AppSession {
   }
 
   private func publishContactChange(owner: String, target: String, adding: Bool, alias: String??)
-    async throws -> Bool {
+    async throws -> Bool
+  {
     let sourceService = nostrService
     for _ in 0..<3 {
       let timestamp = try await nextFollowListTimestamp()

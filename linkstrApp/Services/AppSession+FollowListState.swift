@@ -11,7 +11,8 @@ extension AppSession {
   }
 
   func applyFollowListState(_ incoming: ReceivedFollowList, aliasChange: PrivatePreference? = nil)
-    throws {
+    throws
+  {
     guard let keypair = identityService.keypair, keypair.publicKey.hex == incoming.authorPubkey
     else { return }
     // Save unrelated changes first so rollback only affects this follow-list update.
@@ -29,13 +30,15 @@ extension AppSession {
           for: .alias(pubkey: contact.targetPubkey, name: nil), keypair: keypair
         ),
           case .alias(_, let name) = try PrivatePreferenceCodec().preference(
-            from: record.event(), keypair: keypair) {
+            from: record.event(), keypair: keypair)
+        {
           try contact.updateAlias(name)
         }
       }
       if let aliasChange, case .alias(let pubkey, let name) = aliasChange,
         let contact = try contactStore.contact(
-          ownerPubkey: incoming.authorPubkey, targetPubkey: pubkey) {
+          ownerPubkey: incoming.authorPubkey, targetPubkey: pubkey)
+      {
         try contact.updateAlias(name)
       }
       try accountStateStore.stageFollowListState(
@@ -55,7 +58,8 @@ extension AppSession {
   func persistIncomingFollowList(_ incoming: ReceivedFollowList) {
     guard incoming.authorPubkey == identityService.pubkeyHex else { return }
     // Replaying the current event also restores tag metadata absent in older local stores.
-    let isCurrent = latestAppliedFollowListEventID == incoming.eventID
+    let isCurrent =
+      latestAppliedFollowListEventID == incoming.eventID
       && latestAppliedFollowListCreatedAt == incoming.createdAt
     guard isCurrent || shouldApplyFollowList(incoming) else { return }
     do {

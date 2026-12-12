@@ -36,7 +36,8 @@ extension AppSession {
         composeError = "this post is no longer available."
         return false
       }
-      guard let activeRecipients = resolveOutboundRecipients(
+      guard
+        let activeRecipients = resolveOutboundRecipients(
           sessionID: current.conversationID, ownerPubkey: owner, senderPubkey: owner
         )
       else { return false }
@@ -114,7 +115,9 @@ extension AppSession {
     do {
       if try messageStore.hasRootDeletion(
         ownerPubkey: owner, sessionID: sessionID, rootID: rootID, deletedByPubkey: incoming.senderPubkey
-      ) { return .ignored }
+      ) {
+        return .ignored
+      }
       guard let post = try messageStore.rootPost(ownerPubkey: owner, sessionID: sessionID, rootID: rootID)
       else { return .pending }
       guard post.senderMatchesHash(LocalDataCrypto.shared.digestHex(incoming.senderPubkey))

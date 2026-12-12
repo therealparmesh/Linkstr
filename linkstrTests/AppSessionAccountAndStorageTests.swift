@@ -133,7 +133,8 @@ final class AppSessionAccountAndStorageTests: AppSessionTestCase {
   }
 
   func testDeleteAccountAwaitingRelayPublishesFollowListAndVanishBeforeLocalCleanup()
-    async throws {
+    async throws
+  {
     var publishedFollowLists: [[String]] = []
     var publishedEventKinds: [Int] = []
     let (session, container) = try makeSession(

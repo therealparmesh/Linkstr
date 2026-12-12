@@ -14,7 +14,8 @@ final class ContactManagementTests: AppSessionTestCase {
     let removedKey = try TestKeyMaterialFactory.makePubkeyHex()
     let newKey = try TestKeyMaterialFactory.makePubkeyHex()
     let retainedTag = try PubkeyTag(
-      pubkey: retainedKey, relayURL: URL(string: "wss://relay.example"), petname: "public name").tag
+      pubkey: retainedKey, relayURL: URL(string: "wss://relay.example"), petname: "public name"
+    ).tag
     let otherTag = try JSONDecoder().decode(Tag.self, from: Data("[\"custom\",\"value\"]".utf8))
     let incoming = ReceivedFollowList(
       eventID: "initial", authorPubkey: owner, followedPubkeys: [retainedKey, removedKey],

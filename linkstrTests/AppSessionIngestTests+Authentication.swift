@@ -29,8 +29,10 @@ extension AppSessionIngestTests {
     try await deliverAuthenticatedPayload(payload, author: creator, signer: attacker, to: session.nostrService)
     XCTAssertEqual(Set(try session.activeMemberPubkeys(sessionID: "session", ownerPubkey: owner)), Set(original))
     XCTAssertEqual(
-      Set(try XCTUnwrap(session.resolveOutboundRecipients(
-        sessionID: "session", ownerPubkey: owner, senderPubkey: owner))), Set(original))
+      Set(
+        try XCTUnwrap(
+          session.resolveOutboundRecipients(
+            sessionID: "session", ownerPubkey: owner, senderPubkey: owner))), Set(original))
     XCTAssertTrue(session.pendingIncomingMessages.isEmpty)
 
     // A correctly authenticated member still cannot exercise the creator's permissions.
@@ -39,8 +41,10 @@ extension AppSessionIngestTests {
 
     try await deliverAuthenticatedPayload(payload, author: creator, signer: creator, to: session.nostrService)
     XCTAssertEqual(
-      Set(try XCTUnwrap(session.resolveOutboundRecipients(
-        sessionID: "session", ownerPubkey: owner, senderPubkey: owner))), Set(updated))
+      Set(
+        try XCTUnwrap(
+          session.resolveOutboundRecipients(
+            sessionID: "session", ownerPubkey: owner, senderPubkey: owner))), Set(updated))
   }
 
   func testForgedDeletesCannotRemovePostsOrSessionsButAuthenticDeletesStillWork() async throws {

@@ -13,10 +13,12 @@ extension SocialURLHeuristics {
     if hostMatches(host, domain: "youtu.be") {
       rawID = parts.first
     } else if let first = parts.first?.lowercased(),
-      ["shorts", "embed", "live", "v"].contains(first), parts.count >= 2 {
+      ["shorts", "embed", "live", "v"].contains(first), parts.count >= 2
+    {
       rawID = parts[1]
     } else if parts.first?.lowercased() == "watch" {
-      rawID = URLComponents(url: sourceURL, resolvingAgainstBaseURL: false)?.queryItems?
+      rawID =
+        URLComponents(url: sourceURL, resolvingAgainstBaseURL: false)?.queryItems?
         .first(where: { $0.name.caseInsensitiveCompare("v") == .orderedSame })?.value
     } else {
       rawID = nil
@@ -36,7 +38,8 @@ extension SocialURLHeuristics {
     if parts.count >= 3,
       parts[0].caseInsensitiveCompare("player") == .orderedSame,
       parts[1].caseInsensitiveCompare("v1") == .orderedSame,
-      let id = normalizedTikTokPostID(parts[2]) {
+      let id = normalizedTikTokPostID(parts[2])
+    {
       return id
     }
 
@@ -44,7 +47,8 @@ extension SocialURLHeuristics {
       $0.caseInsensitiveCompare("video") == .orderedSame
         || $0.caseInsensitiveCompare("photo") == .orderedSame
     }), postIndex + 1 < parts.count,
-      let id = normalizedTikTokPostID(parts[postIndex + 1]) {
+      let id = normalizedTikTokPostID(parts[postIndex + 1])
+    {
       return id
     }
     return tikTokPostIDFromQuery(sourceURL)
@@ -106,7 +110,8 @@ extension SocialURLHeuristics {
           minLength: 5,
           allowDigitsOnly: false,
           preservesCase: true
-        ) {
+        )
+      {
         return token
       }
     }
@@ -126,7 +131,8 @@ extension SocialURLHeuristics {
     }
 
     if let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-      let queryItems = components.queryItems {
+      let queryItems = components.queryItems
+    {
       for key in ["shortcode", "media_id", "ig_cache_key", "item_id"] {
         guard let raw = queryItems.first(where: { $0.name.lowercased() == key })?.value else {
           continue
@@ -212,7 +218,8 @@ extension SocialURLHeuristics {
 
     for key in ["v", "video_id", "story_fbid"] {
       if let value = queryItems.first(where: { $0.name.lowercased() == key })?.value,
-        let id = normalizedToken(value, minLength: 6, allowDigitsOnly: true) {
+        let id = normalizedToken(value, minLength: 6, allowDigitsOnly: true)
+      {
         return id
       }
     }
@@ -226,7 +233,8 @@ extension SocialURLHeuristics {
     if let queryItems = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems {
       for key in ["item_id", "group_id"] {
         if let value = queryItems.first(where: { $0.name.lowercased() == key })?.value,
-          let id = normalizedToken(value, minLength: 6, allowDigitsOnly: true) {
+          let id = normalizedToken(value, minLength: 6, allowDigitsOnly: true)
+        {
           return id
         }
       }

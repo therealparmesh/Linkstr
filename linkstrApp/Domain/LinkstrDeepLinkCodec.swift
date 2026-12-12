@@ -48,9 +48,11 @@ enum LinkstrDeepLinkCodec {
     if let webURL = LinkstrURLValidator.normalizedWebURL(from: input) {
       return webURL
     }
-    guard let deepLink = URL(
-      string: input.trimmingCharacters(in: .whitespacesAndNewlines), encodingInvalidCharacters: false
-    ), case .openURL(let webURL) = parseRoute(fromAppDeepLink: deepLink) else {
+    guard
+      let deepLink = URL(
+        string: input.trimmingCharacters(in: .whitespacesAndNewlines), encodingInvalidCharacters: false
+      ), case .openURL(let webURL) = parseRoute(fromAppDeepLink: deepLink)
+    else {
       return nil
     }
     return webURL.absoluteString

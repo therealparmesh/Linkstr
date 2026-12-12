@@ -102,9 +102,10 @@ final class PrivatePreferenceTests: AppSessionTestCase {
     }
     XCTAssertTrue(
       try session.contactStore.followedPubkeys(ownerPubkey: owner.publicKey.hex).isEmpty)
-    try session.applyFollowListState(ReceivedFollowList(
-      eventID: "follow", authorPubkey: owner.publicKey.hex,
-      followedPubkeys: [contactPubkey], createdAt: Date(timeIntervalSince1970: 101)))
+    try session.applyFollowListState(
+      ReceivedFollowList(
+        eventID: "follow", authorPubkey: owner.publicKey.hex,
+        followedPubkeys: [contactPubkey], createdAt: Date(timeIntervalSince1970: 101)))
     let contact = try XCTUnwrap(container.mainContext.fetch(FetchDescriptor<ContactEntity>()).first)
     XCTAssertEqual(contact.localAlias, "friend")
     let conversation = try insertSessionFixture(

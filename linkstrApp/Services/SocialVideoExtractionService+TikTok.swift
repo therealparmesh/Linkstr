@@ -47,7 +47,8 @@ extension SocialVideoExtractionService {
     }
 
     if budget.permitsAttempt,
-      let embedURL = URL(string: "https://www.tiktok.com/player/v1/\(videoID)") {
+      let embedURL = URL(string: "https://www.tiktok.com/player/v1/\(videoID)")
+    {
       let embedResult = await extractViaGenericSniff(
         sourceURL: embedURL,
         budget: budget

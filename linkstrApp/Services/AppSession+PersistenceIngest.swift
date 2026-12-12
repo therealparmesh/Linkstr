@@ -5,7 +5,8 @@ import SwiftData
 
 extension AppSession {
   func persistIncomingReaction(_ incoming: ReceivedDirectMessage)
-    -> IncomingPersistenceOutcome {
+    -> IncomingPersistenceOutcome
+  {
     guard let ownerPubkey = identityService.pubkeyHex else { return .ignored }
     guard let validated = validatedReactionInputs(incoming) else {
       return .ignored
@@ -89,7 +90,8 @@ extension AppSession {
 
 extension AppSession {
   func persistIncomingRootDeletion(_ incoming: ReceivedDirectMessage)
-    -> IncomingPersistenceOutcome {
+    -> IncomingPersistenceOutcome
+  {
     guard let ownerPubkey = identityService.pubkeyHex else { return .ignored }
 
     let sessionID = incoming.payload.conversationID.trimmingCharacters(in: .whitespacesAndNewlines)

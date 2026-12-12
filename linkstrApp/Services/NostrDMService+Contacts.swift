@@ -32,7 +32,8 @@ extension NostrDMService {
 
   func completeFollowListQuery(relayURL: String, subscriptionID: String, failed: Bool = false) {
     guard subscriptionID == followListSubscriptionID,
-      pendingFollowListRelays.remove(relayURL) != nil else { return }
+      pendingFollowListRelays.remove(relayURL) != nil
+    else { return }
     followListQueryFailed = followListQueryFailed || failed
     if pendingFollowListRelays.isEmpty {
       finishFollowListQuery(unavailable: followListQueryFailed)

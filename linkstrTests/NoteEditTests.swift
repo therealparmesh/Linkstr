@@ -32,9 +32,10 @@ final class NoteEditTests: AppSessionTestCase {
     let publication = Task { await session.editPostNoteAwaitingRelay("delayed draft", on: post) }
     await fulfillment(of: [started], timeout: asyncExpectationTimeoutSeconds)
     let newerTimestamp = try XCTUnwrap(sentTimestamp) + 1
-    session.persistIncoming(message(
-      id: "newer-edit", author: owner, kind: .noteEdit, note: "newer revision", at: newerTimestamp
-    ))
+    session.persistIncoming(
+      message(
+        id: "newer-edit", author: owner, kind: .noteEdit, note: "newer revision", at: newerTimestamp
+      ))
     XCTAssertEqual(post.note, "newer revision")
     release?.resume()
     let didEdit = await publication.value
@@ -120,9 +121,10 @@ final class NoteEditTests: AppSessionTestCase {
     _ = try insertSessionFixture(
       in: context, ownerPubkey: owner, createdByPubkey: owner, memberPubkeys: [owner, originalMember, newMember]
     )
-    context.insert(try SessionMemberIntervalEntity(
-      ownerPubkey: owner, sessionID: "session-fixture", memberPubkey: originalMember, startAt: originalTime
-    ))
+    context.insert(
+      try SessionMemberIntervalEntity(
+        ownerPubkey: owner, sessionID: "session-fixture", memberPubkey: originalMember, startAt: originalTime
+      ))
     let post = try makePost(owner: owner, author: owner, timestamp: originalTime)
     context.insert(post)
     try context.save()

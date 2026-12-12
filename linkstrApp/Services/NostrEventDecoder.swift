@@ -28,10 +28,11 @@ actor NostrEventDecoder: EventVerifying {
       let payload = try? JSONDecoder().decode(LinkstrPayload.self, from: data),
       (try? payload.validated()) != nil
     else { return DecodedEvent(message: nil) }
-    return DecodedEvent(message: ReceivedDirectMessage(
-      eventID: rumor.id, transportEventID: wrapped.id, senderPubkey: seal.pubkey,
-      payload: payload, createdAt: rumor.createdDate, source: source
-    ))
+    return DecodedEvent(
+      message: ReceivedDirectMessage(
+        eventID: rumor.id, transportEventID: wrapped.id, senderPubkey: seal.pubkey,
+        payload: payload, createdAt: rumor.createdDate, source: source
+      ))
   }
 
   func preferences(from events: [NostrEvent], keypair: Keypair) throws -> [PrivatePreference] {

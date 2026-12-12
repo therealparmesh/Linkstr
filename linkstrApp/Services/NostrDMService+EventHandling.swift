@@ -31,7 +31,8 @@ extension NostrDMService {
     guard let keypair else { return }
     let generation = receiveGeneration
     if let relayURL, subscriptionID.hasPrefix("linkstr-backfill-"),
-      !matchesBackfill(event, subscriptionID: subscriptionID, relayURL: relayURL) {
+      !matchesBackfill(event, subscriptionID: subscriptionID, relayURL: relayURL)
+    {
       if activeBackfillStates[subscriptionID]?.relayURL == relayURL {
         activeBackfillStates[subscriptionID]?.page.invalidResponse = true
       }
@@ -39,9 +40,11 @@ extension NostrDMService {
     }
     if let relayURL, event.kind == .giftWrap, !subscriptionID.hasPrefix("linkstr-backfill-") {
       guard liveSubscriptions[subscriptionID]?.relayURL == relayURL,
-        event.referencedPubkeys.contains(keypair.publicKey.hex) else { return }
+        event.referencedPubkeys.contains(keypair.publicKey.hex)
+      else { return }
     }
-    let source: DirectMessageIngestSource = liveSubscriptions[subscriptionID]?.isReplaying == true
+    let source: DirectMessageIngestSource =
+      liveSubscriptions[subscriptionID]?.isReplaying == true
       ? .historical : directMessageSource(for: subscriptionID)
     let decoded = await eventDecoder.decode(
       event, keypair: keypair, source: source,
@@ -49,9 +52,15 @@ extension NostrDMService {
     )
     guard !Task.isCancelled, generation == receiveGeneration else { return }
     if let relayURL, subscriptionID.hasPrefix("linkstr-backfill-"),
-      !matchesBackfill(event, subscriptionID: subscriptionID, relayURL: relayURL) { return }
+      !matchesBackfill(event, subscriptionID: subscriptionID, relayURL: relayURL)
+    {
+      return
+    }
     if let relayURL, subscriptionID.hasPrefix("linkstr-live-"),
-      liveSubscriptions[subscriptionID]?.relayURL != relayURL { return }
+      liveSubscriptions[subscriptionID]?.relayURL != relayURL
+    {
+      return
+    }
     guard let decoded else {
       activeBackfillStates[subscriptionID]?.page.invalidResponse = true
       return
@@ -65,7 +74,8 @@ extension NostrDMService {
   ) async {
     if event.kind == PrivatePreferenceCodec.kind {
       if event.pubkey == keypair.publicKey.hex,
-        event.firstValueForRawTagName("d")?.hasPrefix(PrivatePreferenceCodec.namespace) == true {
+        event.firstValueForRawTagName("d")?.hasPrefix(PrivatePreferenceCodec.namespace) == true
+      {
         await onPrivatePreference?(event)
       }
       return
@@ -78,7 +88,8 @@ extension NostrDMService {
       handleMetadataEvent(event)
     case .giftWrap:
       guard let message = decoded.message,
-        rememberProcessedGiftWrapEventIDIfNeeded(event.id) else { return }
+        rememberProcessedGiftWrapEventIDIfNeeded(event.id)
+      else { return }
       let isNewRumor = rememberProcessedEventIDIfNeeded(message.eventID)
       guard isNewRumor || message.payload.kind == .root else { return }
       onIncoming?(message)

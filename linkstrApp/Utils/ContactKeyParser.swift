@@ -29,7 +29,8 @@ enum ContactKeyParser {
 
     let nsRange = NSRange(withoutPrefix.startIndex..<withoutPrefix.endIndex, in: withoutPrefix)
     if let match = npubRegex.firstMatch(in: withoutPrefix, range: nsRange),
-      let range = Range(match.range, in: withoutPrefix) {
+      let range = Range(match.range, in: withoutPrefix)
+    {
       let token = String(withoutPrefix[range])
       if PublicKey(npub: token) != nil {
         return token

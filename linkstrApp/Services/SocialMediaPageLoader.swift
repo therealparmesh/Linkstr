@@ -35,10 +35,12 @@ enum SocialMediaPageLoader {
         return LoadedSocialMediaPage(html: nil, finalURL: redirectURL)
       }
       if let httpResponse = response as? HTTPURLResponse,
-        !(200..<400).contains(httpResponse.statusCode) {
+        !(200..<400).contains(httpResponse.statusCode)
+      {
         return nil
       }
-      let html = String(data: data, encoding: .utf8)
+      let html =
+        String(data: data, encoding: .utf8)
         ?? String(data: data, encoding: .isoLatin1)
       return LoadedSocialMediaPage(html: html, finalURL: response.url ?? url)
     } catch {

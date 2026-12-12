@@ -55,7 +55,8 @@ final class ContactEntity {
     alias: String? = nil,
     createdAt: Date = .now
   )
-    throws {
+    throws
+  {
     self.ownerPubkey = ownerPubkey
     self.targetPubkey = targetPubkey
     self.encryptedAlias = ""

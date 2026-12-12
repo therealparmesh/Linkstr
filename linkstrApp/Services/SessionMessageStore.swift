@@ -51,7 +51,8 @@ final class SessionMessageStore {
   }
 
   func sessionDeletionTombstone(sessionID: String, ownerPubkey: String) throws
-    -> SessionDeletionTombstoneEntity? {
+    -> SessionDeletionTombstoneEntity?
+  {
     let storageID = SessionDeletionTombstoneEntity.storageID(
       ownerPubkey: ownerPubkey,
       sessionID: sessionID
@@ -256,7 +257,8 @@ final class SessionMessageStore {
   ) -> Bool {
     let membershipEventID = NostrValueNormalizer.normalizedEventID(eventID)
     if sessionEntity.membershipStateUpdatedAt != updatedAt
-      || sessionEntity.membershipStateEventID != membershipEventID {
+      || sessionEntity.membershipStateEventID != membershipEventID
+    {
       sessionEntity.membershipStateUpdatedAt = updatedAt
       sessionEntity.membershipStateEventID = membershipEventID
       return true

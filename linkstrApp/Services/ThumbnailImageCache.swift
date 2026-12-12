@@ -41,12 +41,13 @@ final class ThumbnailImageCache: @unchecked Sendable {
   private static func decode(path: String, size: Size) -> CGImage? {
     let fileURL = URL(fileURLWithPath: path)
     guard let source = CGImageSourceCreateWithURL(fileURL as CFURL, nil) else { return nil }
-    let options = [
-      kCGImageSourceCreateThumbnailFromImageAlways: true,
-      kCGImageSourceCreateThumbnailWithTransform: true,
-      kCGImageSourceShouldCacheImmediately: true,
-      kCGImageSourceThumbnailMaxPixelSize: size.rawValue
-    ] as CFDictionary
+    let options =
+      [
+        kCGImageSourceCreateThumbnailFromImageAlways: true,
+        kCGImageSourceCreateThumbnailWithTransform: true,
+        kCGImageSourceShouldCacheImmediately: true,
+        kCGImageSourceThumbnailMaxPixelSize: size.rawValue
+      ] as CFDictionary
     return CGImageSourceCreateThumbnailAtIndex(source, 0, options)
   }
 

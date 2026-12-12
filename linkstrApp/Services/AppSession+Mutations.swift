@@ -34,9 +34,11 @@ extension AppSession {
       return false
     }
 
-    guard let readyDraft = makeRootPostDraft(
-      url: draft.normalizedURL, note: draft.payload.note, sessionID: draft.payload.conversationID
-    ) else { return false }
+    guard
+      let readyDraft = makeRootPostDraft(
+        url: draft.normalizedURL, note: draft.payload.note, sessionID: draft.payload.conversationID
+      )
+    else { return false }
     if !isRelayPublicationEnabledForCurrentProcess() {
       return createPostLocally(readyDraft)
     }
@@ -275,14 +277,17 @@ extension AppSession {
   private func persistSentRootPost(_ draft: RootPostDraft, receipt: SentPayloadReceipt) throws -> Bool {
     let sessionID = draft.payload.conversationID
     guard try !hasDeletedSession(ownerPubkey: draft.ownerPubkey, sessionID: sessionID),
-      let session = try messageStore.session(sessionID: sessionID, ownerPubkey: draft.ownerPubkey) else {
+      let session = try messageStore.session(sessionID: sessionID, ownerPubkey: draft.ownerPubkey)
+    else {
       composeError = "this session is no longer available."
       return false
     }
-    guard try !messageStore.hasRootDeletion(
-      ownerPubkey: draft.ownerPubkey, sessionID: sessionID,
-      rootID: receipt.rumorEventID, deletedByPubkey: draft.senderPubkey
-    ) else {
+    guard
+      try !messageStore.hasRootDeletion(
+        ownerPubkey: draft.ownerPubkey, sessionID: sessionID,
+        rootID: receipt.rumorEventID, deletedByPubkey: draft.senderPubkey
+      )
+    else {
       composeError = "this post is no longer available."
       return false
     }

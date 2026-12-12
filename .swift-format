@@ -1,0 +1,8 @@
+{
+  "lineLength": 120,
+  "multiElementCollectionTrailingCommas": false,
+  "rules": {
+    "NoAccessLevelOnExtensionDeclaration": false,
+    "ReplaceForEachWithForLoop": false
+  }
+}

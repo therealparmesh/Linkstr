@@ -57,13 +57,15 @@ final class HLSMediaRegistry {
     let keys: Set<URLResourceKey> = [.fileResourceIdentifierKey, .volumeIdentifierKey]
     guard let rootValues = try? root.resourceValues(forKeys: keys),
       let rootFile = rootValues.fileResourceIdentifier as? NSObject,
-      let rootVolume = rootValues.volumeIdentifier as? NSObject else { return nil }
+      let rootVolume = rootValues.volumeIdentifier as? NSObject
+    else { return nil }
     var cursor = location.standardizedFileURL.resolvingSymlinksInPath()
     var components: [String] = []
     // AVFoundation can return a filesystem alias of the app container.
     while cursor.path != "/" {
       if let values = try? cursor.resourceValues(forKeys: keys),
-        rootFile.isEqual(values.fileResourceIdentifier), rootVolume.isEqual(values.volumeIdentifier) {
+        rootFile.isEqual(values.fileResourceIdentifier), rootVolume.isEqual(values.volumeIdentifier)
+      {
         return components.isEmpty ? nil : components.reversed().joined(separator: "/")
       }
       components.append(cursor.lastPathComponent)

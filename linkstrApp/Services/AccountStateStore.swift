@@ -38,7 +38,8 @@ final class AccountStateStore {
     let state = try ensureAccountState(ownerPubkey: ownerPubkey)
     let normalizedEventID = NostrValueNormalizer.normalizedEventID(eventID)
     if state.followListUpdatedAt == createdAt && state.followListEventID == normalizedEventID,
-      state.followListTags != nil {
+      state.followListTags != nil
+    {
       return
     }
     state.setFollowListWatermark(createdAt: createdAt, eventID: normalizedEventID)
@@ -75,7 +76,8 @@ final class AccountStateStore {
       state.profileMetadataContent
         == (normalizedContent?.isEmpty == true ? nil : normalizedContent),
       state.profileMetadataUpdatedAt == createdAt,
-      state.profileMetadataEventID == normalizedEventID {
+      state.profileMetadataEventID == normalizedEventID
+    {
       return
     }
 

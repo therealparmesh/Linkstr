@@ -9,8 +9,9 @@ import (
 )
 
 const (
-	pushDedupeTTL = 30 * 24 * time.Hour
-	schema        = `
+	pushDedupeTTL  = 30 * 24 * time.Hour
+	deviceLifetime = 90 * 24 * time.Hour
+	schema         = `
 		CREATE TABLE IF NOT EXISTS devices (
 			pubkey TEXT NOT NULL,
 			device_token TEXT NOT NULL,
@@ -99,6 +100,12 @@ func newStore(db *sql.DB) (*store, error) {
 	); err != nil {
 		return nil, err
 	}
+	// Older servers recorded seconds. Start their lease at upgrade to avoid
+	// expiring existing installations before they have a chance to check in.
+	now := time.Now()
+	if _, err := db.Exec("UPDATE devices SET updated_at = ? WHERE updated_at <= ?", now.UnixNano(), now.Unix()); err != nil {
+		return nil, err
+	}
 	return &store{db: db}, nil
 }
 
@@ -118,14 +125,21 @@ func (s *store) upsertDevice(ctx context.Context, pubkey, deviceToken, apnsEnvir
 			 VALUES (?, ?, ?, ?)
 			 ON CONFLICT(pubkey, device_token) DO UPDATE SET
 			   apns_environment = excluded.apns_environment,
-			   updated_at = excluded.updated_at`,
+			   updated_at = MAX(devices.updated_at + 1, excluded.updated_at)`,
 			pubkey,
 			deviceToken,
 			apnsEnvironment,
-			time.Now().Unix(),
+			time.Now().UnixNano(),
 		)
 		return err
 	})
+}
+
+func (s *store) expireDevices(ctx context.Context, now time.Time) error {
+	ctx, cancel := withTimeout(ctx)
+	defer cancel()
+	_, err := s.db.ExecContext(ctx, "DELETE FROM devices WHERE updated_at < ?", now.Add(-deviceLifetime).UnixNano())
+	return err
 }
 
 func (s *store) deleteDevice(ctx context.Context, pubkey, deviceToken string) error {

@@ -204,3 +204,54 @@ func assertPendingPushes(t *testing.T, store *store, expected int) {
 		t.Fatalf("expected %d pending deliveries, got %d", expected, count)
 	}
 }
+
+func TestRejectionAfterReregistrationRetiresOnlyOldJob(t *testing.T) {
+	ctx := context.Background()
+	store, db := newTestStore(t)
+	if err := store.upsertDevice(ctx, "recipient", "token", "production"); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err := store.enqueuePush(ctx, "sender", outboundPush{
+		NotificationType: notificationTypeNewPost, EventID: "post", ConversationID: "session",
+		RecipientPubkeys: []string{"recipient"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	job, err := store.nextPush(ctx, time.Now())
+	if err != nil || job == nil {
+		t.Fatalf("missing job: %v", err)
+	}
+	if err := store.upsertDevice(ctx, "recipient", "token", "production"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.rejectDevice(ctx, job); err != nil {
+		t.Fatal(err)
+	}
+	assertPendingPushes(t, store, 0)
+	var count int
+	if err := db.QueryRow("SELECT COUNT(*) FROM devices").Scan(&count); err != nil || count != 1 {
+		t.Fatalf("lost renewed registration: count=%d, error=%v", count, err)
+	}
+}
+
+func TestDeviceExpiryPreservesActiveInstallation(t *testing.T) {
+	ctx := context.Background()
+	store, db := newTestStore(t)
+	for _, token := range []string{"stale", "active"} {
+		if err := store.upsertDevice(ctx, "owner", token, "production"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	now := time.Now()
+	if _, err := db.Exec("UPDATE devices SET updated_at = ? WHERE device_token = 'stale'", now.Add(-deviceLifetime-time.Hour).UnixNano()); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.expireDevices(ctx, now); err != nil {
+		t.Fatal(err)
+	}
+	var token string
+	if err := db.QueryRow("SELECT group_concat(device_token) FROM devices").Scan(&token); err != nil || token != "active" {
+		t.Fatalf("remaining device: %q, error=%v", token, err)
+	}
+}

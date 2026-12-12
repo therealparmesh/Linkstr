@@ -16,6 +16,7 @@ type queuedPush struct {
 	ID              int64
 	RecipientPubkey string
 	Device          registeredDevice
+	RegisteredAt    int64
 	Payload         []byte
 	Attempts        int
 }
@@ -80,15 +81,29 @@ func (s *store) nextPush(ctx context.Context, now time.Time) (*queuedPush, error
 	}
 	var job queuedPush
 	err := s.db.QueryRowContext(ctx, `SELECT j.id, j.recipient_pubkey, j.device_token,
-		d.apns_environment, j.payload, j.attempts FROM push_jobs j
+		d.apns_environment, d.updated_at, j.payload, j.attempts FROM push_jobs j
 		JOIN devices d ON d.pubkey = j.recipient_pubkey AND d.device_token = j.device_token
 		WHERE j.next_attempt_at <= ? ORDER BY j.next_attempt_at, j.id LIMIT 1`, now.Unix()).Scan(
-		&job.ID, &job.RecipientPubkey, &job.Device.DeviceToken, &job.Device.APNSEnvironment,
+		&job.ID, &job.RecipientPubkey, &job.Device.DeviceToken, &job.Device.APNSEnvironment, &job.RegisteredAt,
 		&job.Payload, &job.Attempts)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	return &job, err
+}
+
+// APNs may reject a request after this device has already re-registered.
+// Always retire that job, but only remove the registration used for delivery.
+func (s *store) rejectDevice(ctx context.Context, job *queuedPush) error {
+	return s.write(ctx, func(ctx context.Context, tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx,
+			"DELETE FROM devices WHERE pubkey = ? AND device_token = ? AND updated_at = ?",
+			job.RecipientPubkey, job.Device.DeviceToken, job.RegisteredAt); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, "DELETE FROM push_jobs WHERE id = ?", job.ID)
+		return err
+	})
 }
 
 func (s *store) finishPush(ctx context.Context, id int64) error {
@@ -133,10 +148,9 @@ func (s *apiServer) deliverNextPush(ctx context.Context, now time.Time) (bool, e
 	}
 	var permanentErr permanentDeviceError
 	if errors.As(err, &permanentErr) {
-		return true, s.store.deleteDevice(ctx, job.RecipientPubkey, job.Device.DeviceToken)
+		return true, s.store.rejectDevice(ctx, job)
 	}
-	log.Printf("push delivery deferred event=%s recipient=%s attempt=%d err=%v",
-		push.EventID, job.RecipientPubkey, job.Attempts+1, err)
+	log.Printf("push delivery deferred job=%d attempt=%d err=%T", job.ID, job.Attempts+1, err)
 	if completed := time.Now(); completed.After(now) {
 		now = completed
 	}
@@ -146,7 +160,14 @@ func (s *apiServer) deliverNextPush(ctx context.Context, now time.Time) (bool, e
 func (s *apiServer) runPushWorker(ctx context.Context) {
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
+	var nextCleanup time.Time
 	for {
+		if now := time.Now(); !now.Before(nextCleanup) {
+			if err := s.store.expireDevices(ctx, now); err != nil {
+				log.Printf("push registration cleanup failed: %v", err)
+			}
+			nextCleanup = now.Add(24 * time.Hour)
+		}
 		for ctx.Err() == nil {
 			delivered, err := s.deliverNextPush(ctx, time.Now())
 			if err != nil {

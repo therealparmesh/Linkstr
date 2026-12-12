@@ -69,14 +69,7 @@ func newPushSender(cfg config) (pushSender, error) {
 }
 
 func (noOpSender) send(_ context.Context, device registeredDevice, push outboundPush) error {
-	log.Printf(
-		"noop push send type=%s event=%s conversation=%s env=%s token=%s",
-		push.NotificationType,
-		push.EventID,
-		push.ConversationID,
-		device.APNSEnvironment,
-		device.DeviceToken,
-	)
+	log.Printf("noop push send type=%s env=%s", push.NotificationType, device.APNSEnvironment)
 	return nil
 }
 

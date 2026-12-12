@@ -8,7 +8,7 @@ Minimal linkstr push backend for iOS APNs delivery.
 - Stores archived conversation IDs per Nostr pubkey.
 - Accepts signed push enqueue requests from the app.
 - Saves pending deliveries in SQLite and retries temporary APNs failures.
-- Sends generic APNs alerts for:
+- Sends APNs alerts for:
   - `new_post`
   - `new_emoji_reaction`
 
@@ -203,7 +203,9 @@ Pushing `master` deploys this service through the Fly.io GitHub integration. The
 - Push-dedupe records older than 30 days are pruned on service startup and during push requests.
 - Pending delivery metadata is removed after delivery, cancellation, or its 15-minute expiry.
 - APNs tokens are deleted when Apple permanently rejects them.
-- A device unregister request deletes its token immediately.
+- A successful unregister deletes the token immediately. Logout can happen offline, so the service also sweeps registrations at startup and daily after 90 days without renewal. The first upgrade grants a fresh 90-day window to existing registrations.
+- A permanent APNs rejection applies only to the registration that was used to send the request. Renewing the same token while a delivery is in flight protects the newer registration. The client protocol is unchanged.
+- No-op delivery logs include the notification type and environment. Deferred deliveries log a job number, attempt and error type. Neither includes device tokens, recipients or conversation IDs.
 - Archived conversation IDs are stored only while their pubkey has a registered device and are removed with its last token.
 - Registering a device token to a different pubkey removes its previous association.
 
@@ -246,7 +248,7 @@ Do this after Fly is up and the app points at the Fly URL.
     - background
     - fully closed
 
-For this v1, the expected alert text is generic. The app fetches the actual encrypted content separately.
+Reaction alerts can include the emoji. Alerts exclude post text and notes. The app fetches the encrypted content separately.
 
 ## Test coverage
 

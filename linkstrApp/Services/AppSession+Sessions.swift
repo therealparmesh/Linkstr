@@ -8,6 +8,7 @@ extension AppSession {
   func createSessionAwaitingRelay(
     name: String,
     memberNPubs: [String],
+    onCreated: ((String) -> Void)? = nil,
     timeoutSeconds: TimeInterval = RelayMutationDefaults.timeoutSeconds,
     pollIntervalSeconds: TimeInterval = RelayMutationDefaults.pollIntervalSeconds
   ) async -> Bool {
@@ -44,7 +45,7 @@ extension AppSession {
       ownerPubkey: ownerPubkey,
       keypair: keypair,
       name: normalizedName,
-      members: members
+      members: members, onCreated: onCreated
     )
   }
 
@@ -52,7 +53,7 @@ extension AppSession {
     ownerPubkey: String,
     keypair: Keypair,
     name: String,
-    members: [String]
+    members: [String], onCreated: ((String) -> Void)?
   ) async -> Bool {
     let sourceService = nostrService
     let sessionID = makeLocalEventID()
@@ -80,7 +81,7 @@ extension AppSession {
           updatedAt: now,
           eventID: membershipEventID
         ))
-      requestSessionNavigation(to: sessionID)
+      if let onCreated { onCreated(sessionID) } else { requestSessionNavigation(to: sessionID) }
       composeError = nil
       return true
     } catch {
@@ -210,9 +211,11 @@ extension AppSession {
       return true
     }
     let updatedAt = Date(timeIntervalSince1970: TimeInterval(payload.timestamp))
-    guard try messageStore.shouldApplyMemberSnapshot(
-      ownerPubkey: ownerPubkey, sessionID: payload.conversationID, updatedAt: updatedAt, eventID: eventID
-    ) else {
+    guard
+      try messageStore.shouldApplyMemberSnapshot(
+        ownerPubkey: ownerPubkey, sessionID: payload.conversationID, updatedAt: updatedAt, eventID: eventID
+      )
+    else {
       composeError = "this session changed on another device. review it and try again."
       return false
     }

@@ -51,8 +51,9 @@ private struct DraftLinkPreview: View {
 
   private var availability: String? {
     switch URLClassifier.mediaStrategy(for: url) {
-    case .directVideo, .extractionPreferred: "viewable in-app. some videos can be saved."
-    case .embedOnly: "viewable in-app."
+    case .directVideo: "plays in the video player."
+    case .extractionPreferred: "videos play here when available."
+    case .embedOnly: "opens in the embedded player."
     case .link: nil
     }
   }
@@ -111,9 +112,9 @@ struct LinkstrFocusedFieldScrolling<Field: Hashable>: ViewModifier {
   func body(content: Content) -> some View {
     ScrollViewReader { proxy in
       content
-        .onScrollGeometryChange(for: CGSize.self) { geometry in
-          geometry.visibleRect.size
-        } action: { _, _ in
+        .onGeometryChange(for: CGSize.self) {
+          $0.size
+        } action: { _ in
           guard let focusedField else { return }
           proxy.scrollTo(focusedField, anchor: .bottom)
         }

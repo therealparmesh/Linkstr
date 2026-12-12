@@ -21,7 +21,10 @@ struct NewSessionSheet: View {
   @State var mutationFeedback = LinkstrSheetMutationFeedback()
   @FocusState var focusedField: Field?
 
-  init(ownerPubkey: String) {
+  let onCreated: ((String) -> Void)?
+
+  init(ownerPubkey: String, onCreated: ((String) -> Void)? = nil) {
+    self.onCreated = onCreated
     _contacts = Query(
       filter: #Predicate<ContactEntity> { contact in
         contact.ownerPubkey == ownerPubkey
@@ -52,10 +55,10 @@ struct NewSessionSheet: View {
             LinkstrInsetSection(
               title: "members",
               accessory: "\(selectedNPubs.count + 1)",
-              footer: "you’re included. choose contacts to invite, or start a session for yourself."
+              footer: contacts.isEmpty ? nil : "you’re included. invite contacts or start a session for yourself."
             ) {
               if contacts.isEmpty {
-                LinkstrNoContactsPrompt {
+                LinkstrNoContactsPrompt(message: "save links on your own or add contacts to invite them.") {
                   focusedField = nil
                   isPresentingAddContact = true
                 }

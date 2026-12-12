@@ -5,6 +5,30 @@ import XCTest
 
 final class DeepLinkCodecTests: XCTestCase {
   @MainActor
+  func testURLProviderKeepsOnlyItsOwnCaption() async throws {
+    let item = NSExtensionItem()
+    item.attributedTitle = NSAttributedString(string: "automatic page title")
+    let url = try XCTUnwrap(NSURL(string: "https://example.com/demo"))
+    item.attachments = [NSItemProvider(object: url)]
+    let other = NSExtensionItem()
+    other.attributedContentText = NSAttributedString(string: "unrelated note")
+    func extract() async -> ExtractedShare? {
+      await withCheckedContinuation { continuation in
+        SharedLinkExtractor.extract(from: [item, other]) { continuation.resume(returning: $0) }
+      }
+    }
+    let bare = await extract()
+    XCTAssertEqual(bare?.url, "https://example.com/demo")
+    XCTAssertNil(bare?.note)
+    item.attributedContentText = NSAttributedString(string: "watch this")
+    let captioned = await extract()
+    XCTAssertEqual(captioned?.note, "watch this")
+    item.attributedContentText = NSAttributedString(string: "watch https://example.com/demo")
+    let combined = await extract()
+    XCTAssertEqual(combined?.note, "watch")
+  }
+
+  @MainActor
   func testDelayedDraftCompletionPreservesAReplacementRequest() throws {
     let handler = DeepLinkHandler()
     let originalShare = LinkstrDeepLinkCodec.ShareDraft(url: "https://example.com/first", note: nil)

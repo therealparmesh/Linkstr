@@ -19,7 +19,7 @@ extension ShareViewController {
     DispatchQueue.main.asyncAfter(
       deadline: .now() + ShareViewControllerTimingDefaults.extractionTimeout, execute: timeout
     )
-    SharedLinkExtractor.extract(from: extensionContext) { [weak self] share in
+    SharedLinkExtractor.extract(from: extensionContext?.inputItems ?? []) { [weak self] share in
       DispatchQueue.main.async {
         guard let self, !self.isClosed else { return }
         self.extractionTimeout?.cancel()

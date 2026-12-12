@@ -4,11 +4,12 @@ import SwiftUI
 import UIKit
 
 struct LinkstrNoContactsPrompt: View {
+  var message = "no contacts yet. add someone to invite them."
   let addContact: () -> Void
 
   var body: some View {
     VStack(alignment: .leading, spacing: LinkstrTheme.compactSpacing) {
-      Text("no contacts yet. add someone to invite them.")
+      Text(message)
         .font(LinkstrTheme.font(.footnote))
         .foregroundStyle(LinkstrTheme.textSecondary)
 
@@ -70,7 +71,7 @@ extension NewSessionSheet {
       let result = await session.performFormMutation {
         await session.createSessionAwaitingRelay(
           name: name,
-          memberNPubs: selected
+          memberNPubs: selected, onCreated: onCreated
         )
       }
       isCreating = false
@@ -190,7 +191,7 @@ extension SessionManagementSheet {
   }
 
   private var dangerZoneSection: some View {
-    LinkstrInsetSection(title: "danger zone", footer: deleteFooterText) {
+    LinkstrInsetSection(title: "delete session", footer: deleteFooterText) {
       Button(role: .destructive) {
         guard !isSaving, !isDeletingSession else { return }
         focusedField = nil

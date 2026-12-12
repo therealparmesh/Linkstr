@@ -3,15 +3,9 @@ import SwiftUI
 // MARK: - ShareComposerView Helpers
 
 extension ShareComposerView {
-  func selectDefaultSessionIfNeeded() {
-    // Retain an unavailable selection so a different recipient is never substituted.
-    guard selectedSessionID == nil else { return }
-    selectedSessionID = activeSessions.first?.sessionID
-  }
-
   func sendSharedLink() {
     guard let normalizedURL else { return }
-    guard let selectedSession else { return }
+    guard let selectedSession = activeSessions.first(where: { $0.sessionID == selectedSessionID }) else { return }
     guard !isSending else { return }
 
     let targetSessionID = selectedSession.sessionID

@@ -142,8 +142,10 @@ targets:
     deploymentTarget: 18.0
     sources:
       - path: linkstrTests
+      - path: linkstrShareExtension/SharedLinkExtractor.swift
     dependencies:
       - target: linkstr
     settings:
       base:
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) LINKSTR_TESTS"
         GENERATE_INFOPLIST_FILE: YES

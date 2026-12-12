@@ -14,6 +14,8 @@ struct ShareComposerView: View {
   @Query private var members: [SessionMemberEntity]
   @Query private var contacts: [ContactEntity]
   private let ownerPubkeyHash: String
+  private let ownerPubkey: String
+  @State private var isCreatingSession = false
 
   @State var link: String
   @State var note: String
@@ -25,6 +27,7 @@ struct ShareComposerView: View {
 
   init(draft: LinkstrDeepLinkCodec.ShareDraft, ownerPubkey: String) {
     self.draft = draft
+    self.ownerPubkey = ownerPubkey
     ownerPubkeyHash = LocalDataCrypto.shared.digestHex(ownerPubkey)
     _members = Query(
       filter: #Predicate<SessionMemberEntity> { $0.ownerPubkey == ownerPubkey && $0.isActive },
@@ -42,9 +45,13 @@ struct ShareComposerView: View {
   }
 
   var activeSessions: [SessionEntity] {
-    sessions.filter { sessionEntity in
-      !sessionEntity.isArchived && appSession.isCurrentUserActiveMember(of: sessionEntity)
-    }
+    // The send operation rechecks membership at publication time.
+    let now = Date.now
+    let activeIDs = Set(
+      members.lazy.filter {
+        $0.memberPubkeyHash == ownerPubkeyHash && $0.updatedAt <= now
+      }.map(\.sessionID))
+    return sessions.filter { !$0.isArchived && activeIDs.contains($0.sessionID) }
   }
 
   private func memberAvatars(for sessionIDs: Set<String>) -> [String: [SessionMemberAvatar]] {
@@ -54,25 +61,13 @@ struct ShareComposerView: View {
     )
   }
 
-  var selectedSession: SessionEntity? {
-    guard let selectedSessionID else { return nil }
-    return activeSessions.first { $0.sessionID == selectedSessionID }
-  }
-
   var normalizedURL: String? {
     LinkstrDeepLinkCodec.webURL(fromInput: link)
-  }
-
-  private var canSend: Bool {
-    !isSending && selectedSession != nil && normalizedURL != nil
   }
 
   private var validationMessage: String? {
     if normalizedURL == nil, !link.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
       return "enter a valid link."
-    }
-    if selectedSession == nil, !activeSessions.isEmpty {
-      return "choose a session."
     }
     return nil
   }
@@ -87,6 +82,8 @@ struct ShareComposerView: View {
   }
 
   var body: some View {
+    let destinations = activeSessions
+    let selected = destinations.first { $0.sessionID == selectedSessionID }
     NavigationStack {
       ZStack {
         LinkstrBackgroundView()
@@ -94,7 +91,7 @@ struct ShareComposerView: View {
         ScrollView {
           VStack(alignment: .leading, spacing: LinkstrTheme.sectionStackSpacing) {
             LinkstrInsetSection(title: "to") {
-              selectedSessionRow
+              selectedSessionRow(selected, hasDestinations: !destinations.isEmpty)
             }
 
             LinkstrShareDraftFields(
@@ -115,8 +112,12 @@ struct ShareComposerView: View {
         EmptyView()
       }
       .safeAreaInset(edge: .bottom, spacing: 0) {
-        if focusedField == nil {
-          LinkstrShareFooter(status: footerStatus, canSend: canSend, isSending: isSending, send: sendSharedLink)
+        if focusedField == nil, !destinations.isEmpty {
+          LinkstrShareFooter(
+            status: footerStatus,
+            canSend: !isSending && selected != nil && normalizedURL != nil,
+            isSending: isSending, send: sendSharedLink
+          )
         }
       }
       .linkstrKeyboardDismissal($focusedField)
@@ -124,7 +125,10 @@ struct ShareComposerView: View {
     .interactiveDismissDisabled(isSending)
     .preferredColorScheme(.dark)
     .onAppear {
-      selectDefaultSessionIfNeeded()
+      if selectedSessionID == nil, destinations.count == 1 { selectedSessionID = destinations[0].sessionID }
+    }
+    .sheet(isPresented: $isCreatingSession) {
+      NewSessionSheet(ownerPubkey: ownerPubkey) { selectedSessionID = $0 }
     }
     .onChange(of: link) { _, _ in
       mutationFeedback.clear()
@@ -137,8 +141,8 @@ struct ShareComposerView: View {
     }
     .sheet(isPresented: $isPresentingSessionPicker) {
       ShareSessionPickerSheet(
-        sessions: activeSessions,
-        avatarsBySessionID: memberAvatars(for: Set(activeSessions.map(\.sessionID))),
+        sessions: destinations,
+        avatarsBySessionID: memberAvatars(for: Set(destinations.map(\.sessionID))),
         selectedSessionID: $selectedSessionID
       )
       .presentationDetents([.fraction(0.86), .large])
@@ -147,8 +151,8 @@ struct ShareComposerView: View {
   }
 
   @ViewBuilder
-  private var selectedSessionRow: some View {
-    if !activeSessions.isEmpty {
+  private func selectedSessionRow(_ selectedSession: SessionEntity?, hasDestinations: Bool) -> some View {
+    if hasDestinations {
       Button {
         focusedField = nil
         isPresentingSessionPicker = true
@@ -170,7 +174,12 @@ struct ShareComposerView: View {
       LinkstrCenteredEmptyStateView(
         title: "no active sessions",
         systemImage: "bubble.left.and.bubble.right",
-        description: "create a session before sharing links."
+        description: "create a session to share this link.",
+        actionTitle: "new session", actionSystemImage: "plus",
+        action: {
+          focusedField = nil
+          isCreatingSession = true
+        }
       )
       .frame(maxWidth: .infinity, minHeight: 140)
     }

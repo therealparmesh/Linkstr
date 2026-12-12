@@ -1,6 +1,10 @@
 import Foundation
 import UniformTypeIdentifiers
 
+#if LINKSTR_TESTS
+  @testable import linkstr
+#endif
+
 struct ExtractedShare {
   let url: String
   let note: String?
@@ -9,6 +13,7 @@ struct ExtractedShare {
 enum SharedLinkExtractor {
   private struct ProviderCandidate {
     let provider: NSItemProvider
+    let caption: String?
     let typeIdentifier: String
   }
 
@@ -19,15 +24,10 @@ enum SharedLinkExtractor {
   ]
 
   static func extract(
-    from extensionContext: NSExtensionContext?,
+    from inputItems: [Any],
     completion: @escaping (ExtractedShare?) -> Void
   ) {
-    guard let extensionContext else {
-      completion(nil)
-      return
-    }
-
-    let extractionPlan = makeExtractionPlan(from: extensionContext.inputItems)
+    let extractionPlan = makeExtractionPlan(from: inputItems)
     loadFirstShare(
       from: extractionPlan.candidates,
       directTexts: extractionPlan.directTexts,
@@ -46,14 +46,15 @@ enum SharedLinkExtractor {
       if let title = normalizedText(item.attributedTitle?.string) {
         directTexts.append(title)
       }
-      if let contentText = normalizedText(item.attributedContentText?.string) {
-        directTexts.append(contentText)
+      let caption = normalizedText(item.attributedContentText?.string)
+      if let contentText = caption {
+        directTexts.insert(contentText, at: 0)
       }
 
       for provider in item.attachments ?? [] {
         for typeIdentifier in preferredTypeIdentifiers
         where provider.hasItemConformingToTypeIdentifier(typeIdentifier) {
-          candidates.append(ProviderCandidate(provider: provider, typeIdentifier: typeIdentifier))
+          candidates.append(ProviderCandidate(provider: provider, caption: caption, typeIdentifier: typeIdentifier))
         }
       }
     }
@@ -77,8 +78,14 @@ enum SharedLinkExtractor {
       forTypeIdentifier: candidate.typeIdentifier, options: nil
     ) { item, _ in
       DispatchQueue.main.async {
-        if let item, let share = share(from: item) {
-          completion(share)
+        if let item, let share = attachment(item, type: candidate.typeIdentifier) {
+          let caption = candidate.caption.flatMap { text -> String? in
+            if let embedded = Self.share(fromText: text) {
+              return embedded.url == share.url ? embedded.note : nil
+            }
+            return LinkstrDeepLinkCodec.normalizedNote(text)
+          }
+          completion(ExtractedShare(url: share.url, note: share.note ?? caption))
         } else {
           loadFirstShare(
             from: candidates,
@@ -89,6 +96,17 @@ enum SharedLinkExtractor {
         }
       }
     }
+  }
+
+  private static func attachment(_ item: Any, type: String) -> ExtractedShare? {
+    // A URL supplied by NSItemProvider can arrive as an encoded NSURL instead of text.
+    if type == UTType.url.identifier, let data = item as? Data,
+      let url = try? NSURL.object(withItemProviderData: data, typeIdentifier: type),
+      let share = share(from: url)
+    {
+      return share
+    }
+    return share(from: item)
   }
 
   private static func share(from item: Any) -> ExtractedShare? {

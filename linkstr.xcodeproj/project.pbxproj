@@ -202,6 +202,7 @@
 		D97B9F577ED422C23141FEFF /* ConversationsView+Sections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DEA5A1C6C91FE7D8A2B7954 /* ConversationsView+Sections.swift */; };
 		D9EA34FE9CD4A3516227ED35 /* AppSession+Account.swift in Sources */ = {isa = PBXBuildFile; fileRef = E366184600DDC0F39858717A /* AppSession+Account.swift */; };
 		DA642869ADFE45BADB3CC79E /* RelayHistoryPageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD4761C09E4EEDA98237836C /* RelayHistoryPageTests.swift */; };
+		DBE3FEB6CB4229E159ECCD5E /* SharedLinkExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4E99AF7022BA6EFDE8943FD /* SharedLinkExtractor.swift */; };
 		DC279B57F279CC1FC8109654 /* LinkstrEmptyState.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9AF46E6E776D59F4DA4DE2A /* LinkstrEmptyState.swift */; };
 		DD58DDCD48366C5B3C4FC315 /* MediaURLFixtures+AliasStrategies.swift in Sources */ = {isa = PBXBuildFile; fileRef = 213E34306B5D740DA048D5A6 /* MediaURLFixtures+AliasStrategies.swift */; };
 		DDB1323E9731948BF20658FD /* DateLabelFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 063D7C9BFD3554835A4C6F7B /* DateLabelFormatter.swift */; };
@@ -1281,6 +1282,7 @@
 				EBB101F24785B91A9F18312B /* SessionMutationLifetimeTests.swift in Sources */,
 				EE03215D4E93CC1E5E4BFB52 /* SessionOrderingTests.swift in Sources */,
 				52D0CF3F096831688488DD07 /* SessionPayloadValidationTests.swift in Sources */,
+				DBE3FEB6CB4229E159ECCD5E /* SharedLinkExtractor.swift in Sources */,
 				5D0A2FD736C609CB1D6E6647 /* SocialPostParserTests+Facebook.swift in Sources */,
 				7C7B8D415E99DEED49FA84A8 /* SocialPostParserTests+TikTok.swift in Sources */,
 				E7EF6C2EE6939C035928BC94 /* SocialPostParserTests.swift in Sources */,
@@ -1334,6 +1336,7 @@
 					"@loader_path/Frameworks",
 				);
 				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) LINKSTR_TESTS";
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/linkstr.app/linkstr";
 			};
@@ -1478,6 +1481,7 @@
 					"@loader_path/Frameworks",
 				);
 				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) LINKSTR_TESTS";
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/linkstr.app/linkstr";
 			};

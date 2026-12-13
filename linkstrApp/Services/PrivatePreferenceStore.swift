@@ -11,12 +11,15 @@ final class PrivatePreferenceStore {
     self.context = modelContext
   }
 
-  func records(ownerPubkey: String, pendingOnly: Bool = false) throws -> [PrivatePreferenceEntity] {
-    try context.fetch(
-      FetchDescriptor<PrivatePreferenceEntity>(
-        predicate: #Predicate {
-          $0.ownerPubkey == ownerPubkey && (!pendingOnly || $0.needsPublish)
-        }))
+  func records(ownerPubkey: String) throws -> [PrivatePreferenceEntity] {
+    try context.fetch(FetchDescriptor(predicate: #Predicate { $0.ownerPubkey == ownerPubkey }))
+  }
+
+  func nextPending(ownerPubkey: String) throws -> PrivatePreferenceEntity? {
+    var request = FetchDescriptor<PrivatePreferenceEntity>(
+      predicate: #Predicate { $0.ownerPubkey == ownerPubkey && $0.needsPublish })
+    request.fetchLimit = 1
+    return try context.fetch(request).first
   }
 
   func record(for preference: PrivatePreference, keypair: Keypair) throws -> PrivatePreferenceEntity? {

@@ -156,10 +156,7 @@ extension AppSession {
         while !Task.isCancelled, self.nostrService === sourceService,
           self.identityService.pubkeyHex == keypair.publicKey.hex
         {
-          guard
-            let record = try self.privatePreferenceStore.records(
-              ownerPubkey: keypair.publicKey.hex, pendingOnly: true
-            ).first
+          guard let record = try self.privatePreferenceStore.nextPending(ownerPubkey: keypair.publicKey.hex)
           else { break }
           let event = try record.event()
           _ = try await self.publishEventAwaitingRelayAcceptance(event)

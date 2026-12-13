@@ -116,10 +116,7 @@ final class PrivatePreferenceTests: AppSessionTestCase {
     try session.restorePrivateArchive(sessionID: "session")
     XCTAssertTrue(conversation.isArchived)
     await session.preparePrivatePreferenceBackup()
-    XCTAssertTrue(
-      try session.privatePreferenceStore.records(
-        ownerPubkey: owner.publicKey.hex, pendingOnly: true
-      ).isEmpty)
+    XCTAssertNil(try session.privatePreferenceStore.nextPending(ownerPubkey: owner.publicKey.hex))
   }
 
   func testExistingLocalValuesSeedOnceAndAreNotRecreatedAfterRemoteClears() async throws {
@@ -135,8 +132,7 @@ final class PrivatePreferenceTests: AppSessionTestCase {
     container.mainContext.insert(contact)
     try container.mainContext.save()
     await session.preparePrivatePreferenceBackup()
-    let records = try session.privatePreferenceStore.records(
-      ownerPubkey: owner.publicKey.hex, pendingOnly: true)
+    let records = try session.privatePreferenceStore.records(ownerPubkey: owner.publicKey.hex).filter(\.needsPublish)
     XCTAssertEqual(records.count, 1)
     let event = try XCTUnwrap(records.first).event()
     await session.preparePrivatePreferenceBackup()
@@ -145,10 +141,7 @@ final class PrivatePreferenceTests: AppSessionTestCase {
       try codec.event(for: .alias(pubkey: pubkey, name: nil), keypair: owner, createdAt: 100))
     XCTAssertNil(contact.localAlias)
     await session.preparePrivatePreferenceBackup()
-    XCTAssertTrue(
-      try session.privatePreferenceStore.records(
-        ownerPubkey: owner.publicKey.hex, pendingOnly: true
-      ).isEmpty)
+    XCTAssertNil(try session.privatePreferenceStore.nextPending(ownerPubkey: owner.publicKey.hex))
   }
 
   func testCanceledUploadKeepsPendingDataForReconnect() async throws {
@@ -177,16 +170,11 @@ final class PrivatePreferenceTests: AppSessionTestCase {
     finish?.resume(returning: "accepted")
     await task?.value
     XCTAssertEqual(
-      try session.privatePreferenceStore.records(
-        ownerPubkey: owner.publicKey.hex, pendingOnly: true
-      ).count, 1)
+      try session.privatePreferenceStore.records(ownerPubkey: owner.publicKey.hex).filter(\.needsPublish).count, 1)
     retrying = true
     session.schedulePrivatePreferenceSync()
     await session.privatePreferenceSyncTask?.value
-    XCTAssertTrue(
-      try session.privatePreferenceStore.records(
-        ownerPubkey: owner.publicKey.hex, pendingOnly: true
-      ).isEmpty)
+    XCTAssertNil(try session.privatePreferenceStore.nextPending(ownerPubkey: owner.publicKey.hex))
   }
 
   func testAddingContactAndBackupStoragePreservesExistingEncryptedAliasesOnDisk() throws {
@@ -219,7 +207,7 @@ final class PrivatePreferenceTests: AppSessionTestCase {
     XCTAssertEqual(contact.localAlias, "kept")
     let store = PrivatePreferenceStore(modelContext: container.mainContext)
     try store.save(.alias(pubkey: pubkey, name: "kept"), keypair: owner)
-    XCTAssertEqual(try store.records(ownerPubkey: owner.publicKey.hex, pendingOnly: true).count, 1)
+    XCTAssertEqual(try store.records(ownerPubkey: owner.publicKey.hex).filter(\.needsPublish).count, 1)
     XCTAssertEqual(contact.encryptedAlias, encryptedAlias)
   }
 

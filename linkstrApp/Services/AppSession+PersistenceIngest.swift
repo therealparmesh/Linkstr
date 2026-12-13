@@ -126,33 +126,11 @@ extension AppSession {
       sessionID: sessionID,
       rootID: rootID,
       deletedByPubkey: incoming.senderPubkey
-    ) != nil {
-      _ = try messageStore.applyRootDeletion(
-        ApplyRootDeletionParams(
-          ownerPubkey: ownerPubkey,
-          sessionID: sessionID,
-          rootID: rootID,
-          deletedByPubkey: incoming.senderPubkey,
-          updatedAt: incoming.createdAt,
-          eventID: incoming.eventID
-        ))
-      discardPendingPostUpdates(sessionID: sessionID, rootID: rootID)
-      return .applied
-    }
-
-    guard
-      let existingRoot = try messageStore.rootPost(
-        ownerPubkey: ownerPubkey,
-        sessionID: sessionID,
-        rootID: rootID
-      )
-    else {
-      return .pending
-    }
-
-    let incomingSenderHash = LocalDataCrypto.shared.digestHex(incoming.senderPubkey)
-    guard existingRoot.senderMatchesHash(incomingSenderHash) else {
-      return .ignored
+    ) == nil {
+      guard let root = try messageStore.rootPost(ownerPubkey: ownerPubkey, sessionID: sessionID, rootID: rootID)
+      else { return .pending }
+      let senderHash = LocalDataCrypto.shared.digestHex(incoming.senderPubkey)
+      guard root.senderMatchesHash(senderHash) else { return .ignored }
     }
 
     _ = try messageStore.applyRootDeletion(

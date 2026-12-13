@@ -240,4 +240,28 @@ extension AppSessionIngestTests {
       ).first)
     XCTAssertEqual(entity.name, "Winning Rename")
   }
+
+  func testDeletingAQueuedSessionKeepsUnrelatedPostForLaterDelivery() throws {
+    let (session, container) = try makeSession()
+    try session.identityService.createNewIdentity()
+    let owner = try XCTUnwrap(session.identityService.pubkeyHex)
+    let creator = try TestKeyMaterialFactory.makePubkeyHex()
+
+    ingestRoot(
+      session, .init(id: "a-post", sender: creator, time: 110, sessionID: "a"),
+      url: "https://example.com/a")
+    ingestSessionDelete(session, .init(id: "delete-a", sender: creator, time: 120, sessionID: "a"))
+    ingestRoot(
+      session, .init(id: "b-post", sender: creator, time: 130, sessionID: "b"),
+      url: "https://example.com/b")
+
+    for id in ["a", "b"] {
+      ingestSessionCreate(
+        session, .init(id: "create-" + id, sender: creator, time: 100, sessionID: id),
+        name: id, members: [creator, owner])
+    }
+
+    try assertSessionFullyPurged(in: container.mainContext, ownerPubkey: owner, sessionID: "a")
+    XCTAssertEqual(try fetchMessages(in: container.mainContext).map(\.eventID), ["b-post"])
+  }
 }

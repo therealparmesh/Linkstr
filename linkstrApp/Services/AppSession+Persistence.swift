@@ -14,83 +14,11 @@ extension AppSession {
     switch reduceIncoming(pending) {
     case .applied:
       removePendingIncomingMessage(eventID: pending.eventID)
-      drainTargetedPendingMessages(for: incoming)
       drainPendingIncomingMessagesIfNeeded()
     case .ignored:
       removePendingIncomingMessage(eventID: pending.eventID)
     case .pending:
       enqueuePendingIncomingMessage(pending)
-    }
-  }
-
-  func drainTargetedPendingMessages(for incoming: ReceivedDirectMessage) {
-    guard !pendingIncomingMessages.isEmpty else { return }
-    let sessionID = incoming.payload.conversationID.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !sessionID.isEmpty else { return }
-
-    switch incoming.payload.kind {
-    case .root:
-      let rootID = incoming.eventID
-      drainPendingMessages { pending in
-        (pending.incoming.payload.kind == .reaction || pending.incoming.payload.kind == .noteEdit)
-          && pending.incoming.payload.conversationID.trimmingCharacters(
-            in: .whitespacesAndNewlines) == sessionID
-          && pending.incoming.payload.rootID.trimmingCharacters(in: .whitespacesAndNewlines)
-            == rootID
-      }
-    case .sessionCreate, .sessionMembers:
-      drainPendingMessages { pending in
-        let kind = pending.incoming.payload.kind
-        guard
-          kind == .root
-            || kind == .reaction
-            || kind == .noteEdit
-            || kind == .rootDelete
-            || kind == .sessionDelete
-        else { return false }
-        return pending.incoming.payload.conversationID.trimmingCharacters(
-          in: .whitespacesAndNewlines) == sessionID
-      }
-    default:
-      break
-    }
-  }
-
-  func drainPendingMessages(matching predicate: (PendingIncomingMessage) -> Bool) {
-    guard !isDrainingPendingIncomingMessages else { return }
-    var candidates: [(Int, PendingIncomingMessage)] = []
-    for (index, pending) in pendingIncomingMessages.enumerated() where predicate(pending) {
-      candidates.append((index, pending))
-    }
-    guard !candidates.isEmpty else { return }
-
-    isDrainingPendingIncomingMessages = true
-    defer { isDrainingPendingIncomingMessages = false }
-
-    var indicesToRemove = IndexSet()
-    var madeProgress = true
-    while madeProgress {
-      madeProgress = false
-      var stillPending: [(Int, PendingIncomingMessage)] = []
-      for (originalIndex, pending) in candidates {
-        guard !indicesToRemove.contains(originalIndex) else { continue }
-        switch reduceIncoming(pending) {
-        case .applied:
-          indicesToRemove.insert(originalIndex)
-          madeProgress = true
-        case .ignored:
-          indicesToRemove.insert(originalIndex)
-        case .pending:
-          stillPending.append((originalIndex, pending))
-        }
-      }
-      candidates = stillPending
-    }
-
-    if !indicesToRemove.isEmpty {
-      pendingIncomingMessages = pendingIncomingMessages.enumerated().compactMap { index, msg in
-        indicesToRemove.contains(index) ? nil : msg
-      }
     }
   }
 
@@ -163,20 +91,20 @@ extension AppSession {
     var madeProgress = true
     while madeProgress {
       madeProgress = false
-      var nextPending: [PendingIncomingMessage] = []
-
+      // Applying a deletion can remove other queued events. Positions can change mid-pass.
+      var finished = Set<String>()
       for pending in pendingIncomingMessages {
         switch reduceIncoming(pending) {
         case .applied:
           madeProgress = true
         case .ignored:
-          continue
+          break
         case .pending:
-          nextPending.append(pending)
+          continue
         }
+        finished.insert(pending.eventID)
       }
-
-      pendingIncomingMessages = nextPending
+      pendingIncomingMessages.removeAll { finished.contains($0.eventID) }
     }
   }
 

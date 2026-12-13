@@ -91,21 +91,11 @@ final class NotificationNavigationTests: AppSessionTestCase {
     ]
     notifications.enqueueNavigation(userInfo: reaction)
 
-    let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-    let previousKeyWindow = scene.windows.first(where: \.isKeyWindow)
-    let window = UIWindow(windowScene: scene)
-    let host = UIHostingController(
-      rootView: RootView(pushNotifications: notifications)
+    let host = try show(
+      RootView(pushNotifications: notifications)
         .environmentObject(session)
         .environmentObject(deepLinks)
-        .modelContainer(container)
-    )
-    window.rootViewController = host
-    window.makeKeyAndVisible()
-    defer {
-      window.isHidden = true
-      previousKeyWindow?.makeKeyAndVisible()
-    }
+        .modelContainer(container))
 
     await waitUntil { session.pendingSessionNavigationRequest?.postID == "post" }
     session.didFinishBoot = true
@@ -196,27 +186,31 @@ final class NotificationNavigationTests: AppSessionTestCase {
     posts.forEach { context.insert($0) }
     try context.save()
 
-    let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-    let previousKeyWindow = scene.windows.first(where: \.isKeyWindow)
-    let window = UIWindow(windowScene: scene)
-    let host = UIHostingController(
-      rootView: NavigationStack {
+    let host = try show(
+      NavigationStack {
         SessionPostsView(
           ownerPubkey: owner, sessionID: "session", startingWatchPostID: "post-3", opensInWatch: true
         )
       }
       .environmentObject(session)
-      .modelContainer(container)
-    )
-    window.rootViewController = host
-    window.makeKeyAndVisible()
-    defer {
-      window.isHidden = true
-      previousKeyWindow?.makeKeyAndVisible()
-    }
+      .modelContainer(container))
 
     await waitUntil { posts[3].readAt != nil && self.hasScrolledList(in: host.view) }
     XCTAssertTrue(posts.prefix(3).allSatisfy { $0.readAt == nil })
+  }
+
+  private func show(_ content: some View) throws -> UIViewController {
+    let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+    let presenter = try XCTUnwrap(scene.keyWindow?.rootViewController)
+    let host = UIHostingController(rootView: content)
+    host.modalPresentationStyle = .fullScreen
+    presenter.present(host, animated: false)
+    addTeardownBlock { @MainActor [weak host] in
+      // Let UIKit finish releasing SwiftData queries before the test drops its store.
+      presenter.dismiss(animated: false)
+      await self.waitUntil { host == nil }
+    }
+    return host
   }
 
   private func verifyLatePostScrollsWithoutOpening(

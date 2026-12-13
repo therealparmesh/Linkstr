@@ -13,7 +13,13 @@ actor SocialPostResolutionService {
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15"
     + " (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
 
-  private let requests = AsyncRequestCache<String, SocialPostPreview>(
+  private enum PostID: Hashable {
+    case instagram(String)
+    case tiktok(String)
+    case facebook(String)
+  }
+
+  private let requests = AsyncRequestCache<PostID, SocialPostPreview>(
     maximumCachedValueCount: CacheLimits.maximumEntryCount,
     shouldCache: { $0.bodyText != nil || $0.authorName != nil }
   )
@@ -24,15 +30,13 @@ actor SocialPostResolutionService {
     guard let cacheKey = cacheKey(for: sourceURL, linkType: linkType) else { return nil }
 
     return await requests.value(for: cacheKey) {
-      switch linkType {
+      switch cacheKey {
       case .instagram:
         return await self.fetchInstagramPreview(for: sourceURL)
       case .tiktok:
         return await self.fetchTikTokPreview(for: sourceURL)
       case .facebook:
         return await self.fetchFacebookPreview(for: sourceURL)
-      default:
-        return nil
       }
     }
   }
@@ -43,14 +47,14 @@ actor SocialPostResolutionService {
     await requests.invalidate(cacheKey)
   }
 
-  private func cacheKey(for sourceURL: URL, linkType: LinkType) -> String? {
+  private func cacheKey(for sourceURL: URL, linkType: LinkType) -> PostID? {
     switch linkType {
     case .instagram:
-      return SocialURLHeuristics.instagramPostID(from: sourceURL)
+      return SocialURLHeuristics.instagramPostID(from: sourceURL).map(PostID.instagram)
     case .tiktok:
-      return SocialURLHeuristics.tikTokPostID(from: sourceURL)
+      return SocialURLHeuristics.tikTokPostID(from: sourceURL).map(PostID.tiktok)
     case .facebook:
-      return SocialURLHeuristics.facebookVideoID(from: sourceURL)
+      return SocialURLHeuristics.facebookVideoID(from: sourceURL).map(PostID.facebook)
     default:
       return nil
     }

@@ -14,77 +14,29 @@ fail=0
 
 echo -e "\n${BOLD}Running iOS unit tests…${RESET}\n"
 
-AVAILABLE_DESTINATIONS="$(
-  xcodebuild -showdestinations \
-    -project "$ROOT/linkstr.xcodeproj" \
-    -scheme linkstr 2>/dev/null || true
-)"
-
 derive_destination() {
-  local requested_name="${SIMULATOR_NAME-}"
-  local requested_os="${SIMULATOR_OS-}"
+  xcrun simctl list devices available --json | xcrun python3 -c '
+import json, os, sys
 
-  awk -v requested_name="$requested_name" -v requested_os="$requested_os" '
-    function trim(value) {
-      gsub(/^ +| +$/, "", value)
-      return value
-    }
-
-    function version_gt(lhs, rhs,    lhs_parts, rhs_parts, count, i, lhs_value, rhs_value) {
-      split(lhs, lhs_parts, ".")
-      split(rhs, rhs_parts, ".")
-      count = length(lhs_parts)
-      if (length(rhs_parts) > count) {
-        count = length(rhs_parts)
-      }
-
-      for (i = 1; i <= count; i++) {
-        lhs_value = lhs_parts[i] + 0
-        rhs_value = rhs_parts[i] + 0
-        if (lhs_value > rhs_value) {
-          return 1
-        }
-        if (lhs_value < rhs_value) {
-          return 0
-        }
-      }
-
-      return 0
-    }
-
-    /\{ platform:iOS Simulator,/ {
-      if (match($0, /OS:[^,}]+/) == 0) {
-        next
-      }
-      os = trim(substr($0, RSTART + 3, RLENGTH - 3))
-
-      if (match($0, /name:[^}]+/) == 0) {
-        next
-      }
-      name = trim(substr($0, RSTART + 5, RLENGTH - 5))
-
-      if (requested_name == "" && name !~ /^iPhone/) {
-        next
-      }
-      if (requested_name != "" && name != requested_name) {
-        next
-      }
-      if (requested_os != "" && os != requested_os) {
-        next
-      }
-
-      if (best_name == "" || version_gt(os, best_os) || (os == best_os && name < best_name)) {
-        best_name = name
-        best_os = os
-      }
-    }
-
-    END {
-      if (best_name != "") {
-        printf "platform=iOS Simulator,OS=%s,name=%s\n", best_os, best_name
-      }
-    }
-  ' <<<"$AVAILABLE_DESTINATIONS"
+name = os.environ.get("SIMULATOR_NAME")
+version = os.environ.get("SIMULATOR_OS")
+choices = []
+for runtime, devices in json.load(sys.stdin)["devices"].items():
+    if ".iOS-" not in runtime:
+        continue
+    ios = runtime.split(".iOS-")[1].replace("-", ".")
+    if version and ios != version:
+        continue
+    for device in devices:
+        if name:
+            if device["name"] != name:
+                continue
+        elif ".iPhone-" not in device["deviceTypeIdentifier"]:
+            continue
+        choices.append((tuple(map(int, ios.split("."))), device["udid"]))
+if choices:
+    print("platform=iOS Simulator,id=" + max(choices)[1])
+'
 }
 
 SIMULATOR_DESTINATION="${SIMULATOR_DESTINATION-}"

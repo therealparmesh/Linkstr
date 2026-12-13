@@ -278,7 +278,7 @@ Publication waits for relay `OK` acceptance with a timeout. A send succeeds only
 - Duplicate gift-wraps for the same root merge transport IDs into the existing stored post instead of creating duplicates.
 - `session_create` requires both sender and receiver in the member set. For an existing session it is accepted only from the stored creator.
 - `session_members` is accepted only from the stored creator. It can bootstrap a missing session when the snapshot includes sender, receiver, and a non-empty session name.
-- Root posts, reactions, and note edits are applied only when sender and receiver are active at the event timestamp. Out-of-order events are staged in memory until the missing dependency arrives.
+- Root posts, reactions, and note edits are applied only when sender and receiver are active at the event timestamp. Out-of-order events wait in memory for missing dependencies. Deleting a session clears its queued posts and updates while preserving events for other sessions.
 - `root_delete` requires the original post's sender; `session_delete` requires the session creator.
 - Each connected relay has its own history cursor for gift wraps and private preferences. A reconnect restarts that relay's history without restarting healthy relays. Outgoing messages return through their self-addressed gift wrap; no account-author gift-wrap subscription is needed.
 - History counts distinct valid events, includes each page's oldest timestamp, and probes older ranges even after a short response. Saturated timestamp boundaries increase the request limit up to 4,000. A closed, disconnected, timed-out, or invalid response leaves history incomplete; it does not advance the cursor. Relay retention and response limits can still prevent full recovery.
@@ -564,9 +564,7 @@ open linkstr.xcodeproj
 
 This runs both the iOS unit tests (via `xcodebuild`) and the push-service Go tests in one pass.
 
-Set `SIMULATOR_NAME` to select a named simulator, including one you renamed, or
-`SIMULATOR_DESTINATION` to pass an explicit Xcode destination. Without either,
-the script selects an available iPhone simulator on the newest runtime.
+The script uses the newest available iPhone runtime, including renamed devices. Set `SIMULATOR_NAME` to select a device or `SIMULATOR_OS` to select a runtime. Set `SIMULATOR_DESTINATION` to pass an explicit Xcode destination and skip device discovery.
 
 Tests cover observable behavior and distinct failure paths. Reuse coverage when a broader test already checks the same behavior. For asynchronous work, check the state before and after completion; for rejected input, use a valid control so the test cannot pass for an unrelated reason. Generated HTML and native gestures also need UI verification; checking for source strings does not prove they work.
 

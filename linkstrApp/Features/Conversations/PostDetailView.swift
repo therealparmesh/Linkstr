@@ -136,6 +136,7 @@ struct PostDetailView: View {
   var isRefreshingMetadata: Bool { metadataRefreshRequest != nil }
 
   var body: some View {
+    let senders = Set(reactions.map(\.senderPubkey))
     Group {
       if let post {
         watchPost(post)
@@ -156,9 +157,9 @@ struct PostDetailView: View {
     .task(id: remotePostTextRequest) { await loadRemotePostText() }
     .task(id: metadataRefreshRequest) { await refreshPostMetadata() }
     .onDisappear { metadataRefreshRequest = nil }
-    .task(id: profileLookupPubkeys.stableTaskID) {
-      contacts = (try? fetchContacts(senderPubkeys: Set(reactions.map(\.senderPubkey)))) ?? []
-      session.requestRemoteProfilesIfNeeded(pubkeyHexes: profileLookupPubkeys)
+    .task(id: senders) {
+      contacts = (try? fetchContacts(senderPubkeys: senders)) ?? []
+      session.requestRemoteProfilesIfNeeded(pubkeyHexes: Array(senders))
     }
     .task(id: post?.storageID) {
       guard let post else { return }

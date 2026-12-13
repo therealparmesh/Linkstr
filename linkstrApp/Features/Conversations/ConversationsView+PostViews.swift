@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension SessionPostsView {
-  func timelineView(for sessionEntity: SessionEntity) -> some View {
+  func timelineView() -> some View {
     let contentState = contentState
     return ScrollViewReader { proxy in
       ScrollView {
@@ -103,10 +103,7 @@ extension SessionPostsView {
       if change.memberPubkey == myPubkey {
         resolvedDisplayName = "you"
       } else {
-        resolvedDisplayName = displayName(
-          for: change.memberPubkey,
-          contactsByPubkey: contactIndex
-        )
+        resolvedDisplayName = resolvedIdentity(for: change.memberPubkey, contactsByPubkey: contactIndex).displayName
       }
       return SessionMembershipChangeRow(change: change, displayName: resolvedDisplayName)
     }
@@ -126,18 +123,17 @@ extension SessionPostsView {
       case .post(let post):
         let previousPost = index > 0 ? sortedEntries[index - 1].post : nil
         let nextPost = index < sortedEntries.count - 1 ? sortedEntries[index + 1].post : nil
+        let sender = postSender(post.senderPubkey, contacts: contactIndex)
+        let isOutgoing = post.senderPubkey == myPubkey
         return .post(
           PostListRow(
             post: post,
-            senderLabel: senderLabel(
-              for: post,
-              myPubkey: myPubkey,
-              contactsByPubkey: contactIndex
-            ),
-            isOutgoing: isOutgoing(post, myPubkey: myPubkey),
+            senderLabel: sender.label,
+            avatarName: sender.avatarName,
+            isOutgoing: isOutgoing,
             showsSenderHeader: previousPost?.senderPubkey != post.senderPubkey,
             isFollowedBySameSender: nextPost?.senderPubkey == post.senderPubkey,
-            hasUnreadPost: hasUnreadIncomingRootPost(post, myPubkey: myPubkey),
+            hasUnreadPost: !isOutgoing && post.readAt == nil,
             reactionSummaries: reactionSummariesByPostID[post.rootID] ?? []
           )
         )
@@ -148,13 +144,6 @@ extension SessionPostsView {
       canCreatePosts: canShareLinks,
       postCount: rootPosts.count,
       timelineRows: timelineRows
-    )
-  }
-
-  var profileLookupPubkeys: [String] {
-    NostrValueNormalizer.dedupedNormalizedPubkeyHexes(
-      members.map(\.memberPubkey) + memberIntervals.map(\.memberPubkey)
-        + rootPosts.map(\.senderPubkey) + reactions.map(\.senderPubkey)
     )
   }
 
@@ -176,7 +165,7 @@ extension SessionPostsView {
       PostListRowView(
         post: row.post,
         senderLabel: row.senderLabel,
-        avatarName: resolvedIdentity(for: row.post.senderPubkey, contactsByPubkey: contactsByPubkey).avatarName,
+        avatarName: row.avatarName,
         isOutgoing: row.isOutgoing,
         showsSenderHeader: row.showsSenderHeader,
         isFollowedBySameSender: row.isFollowedBySameSender,
@@ -211,65 +200,24 @@ extension SessionPostsView {
     return summariesByPostID
   }
 
-  func isOutgoing(_ message: SessionMessageEntity, myPubkey: String?) -> Bool {
-    guard let myPubkey else { return false }
-    return message.senderPubkey == myPubkey
-  }
-
-  func senderLabel(
-    for message: SessionMessageEntity,
-    myPubkey: String?,
-    contactsByPubkey: [String: ContactEntity]
-  ) -> String {
-    if isOutgoing(message, myPubkey: myPubkey), session.currentProfileName != nil {
-      return "you"
-    }
-    return displayName(for: message.senderPubkey, contactsByPubkey: contactsByPubkey)
-  }
-
-  func displayName(
-    for pubkeyHex: String,
-    contactsByPubkey: [String: ContactEntity]
-  ) -> String {
-    resolvedIdentity(for: pubkeyHex, contactsByPubkey: contactsByPubkey).displayName
-  }
-
   private func resolvedIdentity(
     for pubkeyHex: String, contactsByPubkey: [String: ContactEntity]
   ) -> LinkstrResolvedIdentity {
     let normalizedPubkey = NostrValueNormalizer.normalizedPubkeyHex(pubkeyHex) ?? pubkeyHex
-    if normalizedPubkey == session.identityService.pubkeyHex {
-      return session.resolvedIdentity(for: normalizedPubkey, contacts: [])
-    }
-    if let contact = contactsByPubkey[normalizedPubkey] {
+    if normalizedPubkey != ownerPubkey, let contact = contactsByPubkey[normalizedPubkey] {
       return session.resolvedIdentity(for: contact)
     }
-    return LinkstrResolvedIdentity(
-      localAlias: nil,
-      chosenName: session.remoteProfilesByPubkey[normalizedPubkey]?.chosenName,
-      pubkeyHex: normalizedPubkey
-    )
+    return session.resolvedIdentity(for: normalizedPubkey, contacts: [])
   }
 
-  func hasUnreadIncomingRootPost(
-    _ post: SessionMessageEntity, myPubkey: String?
-  ) -> Bool {
-    guard !isOutgoing(post, myPubkey: myPubkey) else { return false }
-    return post.readAt == nil
-  }
-
-  func dismissIfSessionWasDeleted() {
-    if sessionEntity != nil {
-      hadResolvedSession = true
-      return
+  func postSender(_ pubkey: String, contacts: [String: ContactEntity]) -> (label: String, avatarName: String?) {
+    if pubkey == ownerPubkey, let name = session.currentProfileName {
+      return ("you", name)
     }
-    guard hadResolvedSession else { return }
-    isPresentingNewPost = false
-    isPresentingMembers = false
-    postPendingNoteEdit = nil
-    postPendingDelete = nil
-    dismiss()
+    let sender = resolvedIdentity(for: pubkey, contactsByPubkey: contacts)
+    return (sender.displayName, sender.avatarName)
   }
+
 }
 
 // MARK: - Post Card Views

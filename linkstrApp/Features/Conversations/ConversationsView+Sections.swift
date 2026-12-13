@@ -4,7 +4,6 @@ import UIKit
 
 struct SessionPostsView: View {
   @Environment(\.dynamicTypeSize) var dynamicTypeSize
-  @Environment(\.verticalSizeClass) var verticalSizeClass
   @Environment(\.dismiss) var dismiss
   @EnvironmentObject var session: AppSession
 
@@ -23,7 +22,6 @@ struct SessionPostsView: View {
   @State var postPendingNoteEdit: SessionMessageEntity?
   @State var postPendingDelete: SessionMessageEntity?
   @State var isDeletingPost = false
-  @State var hadResolvedSession = false
   @State var pendingScrollPostID: String?
 
   @State var showsWatch: Bool
@@ -159,10 +157,13 @@ struct SessionPostsView: View {
 
   var body: some View {
     let sessionEntity = sessionEntity
+    let profileLookupPubkeys =
+      members.map(\.memberPubkey) + memberIntervals.map(\.memberPubkey)
+      + rootPosts.map(\.senderPubkey) + reactions.map(\.senderPubkey)
     let isShowingWatch = sessionEntity != nil && showsWatch && !rootPosts.isEmpty
     ZStack {
       if let sessionEntity {
-        timelineView(for: sessionEntity)
+        timelineView()
           .linkstrPinnedPageHeader {
             LinkstrPageHeader(title: sessionEntity.name, backLabel: "back to sessions") { timelineHeaderActions }
           }
@@ -220,14 +221,16 @@ struct SessionPostsView: View {
         }
       )
     }
-    .task(id: profileLookupPubkeys.stableTaskID) {
+    .task(id: Set(profileLookupPubkeys)) {
       session.requestRemoteProfilesIfNeeded(pubkeyHexes: profileLookupPubkeys)
     }
-    .onAppear {
-      dismissIfSessionWasDeleted()
-    }
-    .onChange(of: sessionEntities.map(\.storageID).stableTaskID) { _, _ in
-      dismissIfSessionWasDeleted()
+    .onChange(of: sessionEntity?.storageID) { previous, current in
+      guard previous != nil, current == nil else { return }
+      isPresentingNewPost = false
+      isPresentingMembers = false
+      postPendingNoteEdit = nil
+      postPendingDelete = nil
+      dismiss()
     }
     .onChange(of: rootPosts.isEmpty) { _, isEmpty in
       guard isEmpty else { return }

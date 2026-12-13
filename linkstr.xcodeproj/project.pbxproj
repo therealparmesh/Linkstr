@@ -124,7 +124,6 @@
 		81F14DC0C274A83A5A37FF4B /* EmbeddedWebSourceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C3D8356ADF2430938203F82 /* EmbeddedWebSourceTests.swift */; };
 		830095C1C76196EE2142960E /* HLSMediaRegistryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37B602372D0E2A79EE1028B9 /* HLSMediaRegistryTests.swift */; };
 		835D248486BFA8B181BA5C91 /* SocialVideoExtractionService+PostPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1E180B14DDBDC6B24F94458 /* SocialVideoExtractionService+PostPreview.swift */; };
-		8365430EA92F69D319DD343A /* TaskIDHash.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A57E13C1D0F751C08EE6BB9 /* TaskIDHash.swift */; };
 		84DDA89E3F75636D47E050C3 /* NostrRelayReceiver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61CE7BBA3DF2673D1602E274 /* NostrRelayReceiver.swift */; };
 		8574D43523B7BD04DEA3E984 /* ConversationsView+SessionRowHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7892F937BF2BAD2F4F1EC893 /* ConversationsView+SessionRowHelpers.swift */; };
 		89BA1FE45AFB59BDF86A7090 /* LinkstrBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 391F492C78CA90DF33C51C10 /* LinkstrBackup.swift */; };
@@ -363,7 +362,6 @@
 		5706DE74EAC8D4C83F889108 /* AppSession+Contacts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppSession+Contacts.swift"; sourceTree = "<group>"; };
 		5976E162FF8B2871FF2039E2 /* HLSMediaRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HLSMediaRegistry.swift; sourceTree = "<group>"; };
 		599B34BF29BCF6A9735FC1E5 /* SocialVideoExtractionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SocialVideoExtractionService.swift; sourceTree = "<group>"; };
-		5A57E13C1D0F751C08EE6BB9 /* TaskIDHash.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskIDHash.swift; sourceTree = "<group>"; };
 		5A922CC08718FE7F19DCD565 /* AppSessionMutationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSessionMutationTests.swift; sourceTree = "<group>"; };
 		5ADBA656269CE59412AAEA65 /* AppSessionIngestTests+Authentication.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppSessionIngestTests+Authentication.swift"; sourceTree = "<group>"; };
 		5B5DE4303E3776275C702572 /* LinkstrApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkstrApp.swift; sourceTree = "<group>"; };
@@ -793,7 +791,6 @@
 				41E4AFD1DB73B1215D5A14B8 /* QRCodeGenerator.swift */,
 				F5FFCF11637464B91AECC092 /* SocialURLHeuristics.swift */,
 				7D183F6A5D0FA0532906C9FD /* SocialURLHeuristics+IDs.swift */,
-				5A57E13C1D0F751C08EE6BB9 /* TaskIDHash.swift */,
 				AFD5EDCC6E52D6082610C195 /* URLClassifier.swift */,
 				04DA78B023380E23DCDD595C /* WebNavigationGuard.swift */,
 			);
@@ -1203,7 +1200,6 @@
 				2C843D97BBC1955674C01770 /* SocialVideoExtractionService+TwitterParser.swift in Sources */,
 				7D342935A182330A8073706D /* SocialVideoExtractionService+WebView.swift in Sources */,
 				0492548F1D2FE650946D4929 /* SocialVideoExtractionService.swift in Sources */,
-				8365430EA92F69D319DD343A /* TaskIDHash.swift in Sources */,
 				FA42C3BE7F76BD410BB08EF6 /* TelegramPost.swift in Sources */,
 				418EA841EE5501EC76EF9E74 /* ThumbnailImageCache.swift in Sources */,
 				2502BB28D49677BA5EC6FB86 /* URLClassifier.swift in Sources */,

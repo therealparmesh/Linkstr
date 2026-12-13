@@ -173,7 +173,7 @@ private struct ConversationsContentView: View {
     !summaries.isEmpty && !normalizedQuery.isEmpty
   }
 
-  private var visibleSummaries: [SessionSummary] {
+  private func filteredSummaries(matching normalizedQuery: String) -> [SessionSummary] {
     guard !normalizedQuery.isEmpty else { return summaries }
     return summaries.filter { summary in
       summary.session.name.localizedLowercase.contains(normalizedQuery)
@@ -233,6 +233,7 @@ private struct ConversationsContentView: View {
         .linkstrPageContentLayout(topPadding: LinkstrTheme.pinnedPageContentTopPadding)
       }
     } else {
+      let visibleSummaries = filteredSummaries(matching: normalizedQuery)
       ScrollView {
         VStack(alignment: .leading, spacing: LinkstrTheme.listBlockSpacing) {
           if !summaries.isEmpty {

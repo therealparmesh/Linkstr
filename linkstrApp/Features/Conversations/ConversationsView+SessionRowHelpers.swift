@@ -28,10 +28,6 @@ extension NewSessionSheet {
     !sessionName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
   }
 
-  var profileLookupPubkeys: [String] {
-    contacts.map(\.targetPubkey)
-  }
-
   var footerStatus: LinkstrSheetFooterStatus? {
     mutationFeedback.footerStatus(
       isRunning: isCreating,
@@ -298,15 +294,6 @@ extension SessionManagementSheet {
       npub: \.npub,
       additionalNames: { session.searchableNames(for: $0) }
     )
-  }
-
-  func profileLookupPubkeys(
-    contacts: [ContactEntity],
-    currentMembers: [ContactPresentation]
-  ) -> [String] {
-    var pubkeys = contacts.map(\.targetPubkey)
-    pubkeys.append(contentsOf: currentMembers.map(\.pubkey))
-    return NostrValueNormalizer.dedupedNormalizedPubkeyHexes(pubkeys)
   }
 
   func saveSession() {

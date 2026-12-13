@@ -44,10 +44,6 @@ extension PostDetailView {
       }
   }
 
-  var profileLookupPubkeys: [String] {
-    NostrValueNormalizer.dedupedNormalizedPubkeyHexes(reactions.map(\.senderPubkey))
-  }
-
   var canReactToPost: Bool {
     guard let myPubkey = session.identityService.pubkeyHex else { return false }
     let myPubkeyHash = LocalDataCrypto.shared.digestHex(myPubkey)

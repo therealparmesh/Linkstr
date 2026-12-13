@@ -34,6 +34,7 @@ struct NewSessionSheet: View {
   }
 
   var body: some View {
+    let profileLookupPubkeys = contacts.map(\.targetPubkey)
     let visibleContacts = filteredContacts
     let lastContactID = visibleContacts.last?.id
 
@@ -155,7 +156,7 @@ struct NewSessionSheet: View {
         }
       }
       .linkstrKeyboardDismissal($focusedField)
-      .task(id: profileLookupPubkeys.stableTaskID) {
+      .task(id: Set(profileLookupPubkeys)) {
         session.requestRemoteProfilesIfNeeded(pubkeyHexes: profileLookupPubkeys)
       }
       .onChange(of: sessionName) { _, _ in

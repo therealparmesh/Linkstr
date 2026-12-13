@@ -84,7 +84,7 @@ extension SessionPostsView {
           ownerPubkey: ownerPubkey,
           sessionID: sessionID,
           postID: post.rootID,
-          sender: senderLabel(for: post, myPubkey: ownerPubkey, contactsByPubkey: contactsByPubkey),
+          sender: postSender(post.senderPubkey, contacts: contactsByPubkey).label,
           back: browsePosts,
           canDelete: post.senderPubkey == ownerPubkey,
           watchInsets: insets,

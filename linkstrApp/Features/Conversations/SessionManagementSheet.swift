@@ -55,7 +55,7 @@ struct SessionManagementSheet: View {
     let currentMembers = visibleCurrentMembers(contacts: orderedContacts)
     let includesYou = session.identityService.pubkeyHex.map(includedMemberHexes.contains) ?? false
     let availableContacts = filteredContacts(contacts: orderedContacts)
-    let lookupPubkeys = profileLookupPubkeys(contacts: orderedContacts, currentMembers: currentMembers)
+    let lookupPubkeys = orderedContacts.map(\.targetPubkey) + currentMembers.map(\.pubkey)
 
     NavigationStack {
       ZStack {
@@ -226,17 +226,17 @@ struct SessionManagementSheet: View {
         }
       }
       .linkstrKeyboardDismissal($focusedField)
-      .task(id: lookupPubkeys.stableTaskID) {
+      .task(id: Set(lookupPubkeys)) {
         session.requestRemoteProfilesIfNeeded(pubkeyHexes: lookupPubkeys)
       }
       .onAppear(perform: syncStateIfNeeded)
       .onChange(of: sessionName) { _, _ in
         mutationFeedback.clear()
       }
-      .onChange(of: includedMemberHexes.stableTaskID) { _, _ in
+      .onChange(of: includedMemberHexes) { _, _ in
         mutationFeedback.clear()
       }
-      .onChange(of: activeMembers.map(\.memberPubkey).stableTaskID) { _, _ in
+      .onChange(of: Set(activeMembers.map(\.memberPubkey))) { _, _ in
         syncMembersIfNeeded()
       }
     }

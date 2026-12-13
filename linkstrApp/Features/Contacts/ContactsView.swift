@@ -57,7 +57,7 @@ struct ContactsView: View {
         self.pendingContactRemoval = nil
       }
     }
-    .task(id: profileLookupPubkeys.stableTaskID) {
+    .task(id: Set(profileLookupPubkeys)) {
       session.requestRemoteProfilesIfNeeded(pubkeyHexes: profileLookupPubkeys)
     }
     .navigationDestination(item: $selectedContact) { contact in

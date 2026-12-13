@@ -45,6 +45,7 @@ struct AddedYouView: View {
 
   var body: some View {
     let visibleRows = ContactPresentation.filtered(rows, query: query)
+    let visiblePubkeys = visibleRows.map(\.pubkey)
     let hasSearch = !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     ScrollView {
       VStack(alignment: .leading, spacing: LinkstrTheme.listBlockSpacing) {
@@ -153,8 +154,8 @@ struct AddedYouView: View {
     }
     .linkstrEdgeBack()
     .linkstrKeyboardDismissal($isEditingField)
-    .task(id: visibleRows.map(\.pubkey).stableTaskID) {
-      session.requestRemoteProfilesIfNeeded(pubkeyHexes: visibleRows.map(\.pubkey))
+    .task(id: Set(visiblePubkeys)) {
+      session.requestRemoteProfilesIfNeeded(pubkeyHexes: visiblePubkeys)
     }
     .onAppear { discovery.show(ownerPubkey: ownerPubkey) }
     .onDisappear { discovery.hide() }

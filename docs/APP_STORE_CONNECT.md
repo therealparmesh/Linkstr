@@ -4,7 +4,7 @@ copy/paste-ready fields for app store connect.
 
 ## what’s new in 1.6.8
 
-play videos from public Telegram posts, create a session while sharing a link, and clear saved previews and downloads more reliably.
+various bug fixes and improvements
 
 ## previous release copy
 

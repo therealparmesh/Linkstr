@@ -156,13 +156,13 @@ Public Telegram photos, text and albums use the Telegram widget when available. 
 
 **Embed-only** (web player only, no local extraction):
 
-- YouTube videos and Shorts. Shorts use a portrait player.
+- YouTube videos, Shorts and embedded playlists. Shorts use a portrait player.
 - Rumble
 - TikTok Photo Mode posts
 - Confirmed Instagram photo posts and photo-only carousels
 - Twitter/X non-video statuses — only when the official tweet embed is available
 
-**Browser fallback** covers everything else, plus any provider URL that blocks extraction or embed playback at runtime.
+Instagram audio pages and Facebook video collections open as regular links. Use **open in browser** if a provider blocks playback.
 
 Local video playback loops by default, inline and fullscreen. Turn off **loop local videos** under **you** → **settings** → **playback** to stop at the end of each video. Your choice is saved on this device and applies across accounts. Embedded playback behavior is controlled by the provider.
 

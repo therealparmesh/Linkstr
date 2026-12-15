@@ -338,13 +338,13 @@ Telegram accepts public message links on `t.me` and `telegram.me`, including `/s
 
 **Embed-only** (web player only, no extraction):
 
-- YouTube videos and Shorts. Shorts use a portrait player.
+- YouTube videos, Shorts and embedded playlists. Shorts use a portrait player.
 - Rumble
 - TikTok Photo Mode posts
 - Confirmed Instagram photo posts and photo-only carousels
 - Twitter/X non-video statuses — only when the official tweet embed is available
 
-Non-video provider URLs (channel pages, profiles, etc.) fall back to open-in-browser.
+Instagram audio pages, Facebook video collections and other non-video pages open as regular links.
 
 #### Playback behavior
 
@@ -381,7 +381,7 @@ Non-video provider URLs (channel pages, profiles, etc.) fall back to open-in-bro
 | TikTok    | `/player/v1/<id>`                                                         |
 | Instagram | Mobile post or Reel URL with `?l=1`                                       |
 | Facebook  | `/plugins/post.php` (Reels), official oEmbed player (videos)              |
-| YouTube   | `/embed/<id>`                                                             |
+| YouTube   | `/embed/<id>` or `/embed/videoseries?list=<playlist-id>`                  |
 | Rumble    | oEmbed iframe URL                                                         |
 | Telegram  | [Post Widget](https://core.telegram.org/widgets/post) for public messages |
 | Twitter/X | Official widget factory (`widgets.js` / `createTweet`)                    |

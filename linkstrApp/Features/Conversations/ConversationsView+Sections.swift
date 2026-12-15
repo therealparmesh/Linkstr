@@ -151,7 +151,7 @@ struct SessionPostsView: View {
       isPresentingMembers = true
     }
     if canShareLinks, !rootPosts.isEmpty {
-      LinkstrHeaderButton(title: "new post", icon: "square.and.pencil") { isPresentingNewPost = true }
+      LinkstrHeaderButton(title: "share a link", icon: "square.and.pencil") { isPresentingNewPost = true }
     }
   }
 

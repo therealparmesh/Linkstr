@@ -9,22 +9,21 @@ extension AppSessionMutationTests {
     let (session, container) = try makeSession()
     try session.identityService.createNewIdentity()
     let myPubkey = try XCTUnwrap(session.identityService.pubkeyHex)
-    let peerPubkey = try TestKeyMaterialFactory.makePubkeyHex()
     let sessionEntity = try insertSessionFixture(
       in: container.mainContext,
       ownerPubkey: myPubkey,
       createdByPubkey: myPubkey,
-      memberPubkeys: [myPubkey, peerPubkey]
+      memberPubkeys: [myPubkey]
     )
 
     let didCreate = await session.createSessionPostAwaitingRelay(
       url: "not-a-url",
       note: nil,
-      session: sessionEntity
+      session: sessionEntity, reviewedPeerPubkeys: []
     )
 
     XCTAssertFalse(didCreate)
-    XCTAssertEqual(session.composeError, "enter a valid url.")
+    XCTAssertEqual(session.composeError, "enter a valid link.")
     XCTAssertTrue(try fetchMessages(in: container.mainContext).isEmpty)
   }
 
@@ -133,7 +132,7 @@ extension AppSessionMutationTests {
     let didCreate = await session.createSessionPostAwaitingRelay(
       url: "https://example.com/path",
       note: "hello",
-      session: sessionEntity
+      session: sessionEntity, reviewedPeerPubkeys: [creatorPubkey, peerPubkey]
     )
 
     XCTAssertFalse(didCreate)
@@ -226,7 +225,7 @@ extension AppSessionMutationTests {
     let didCreate = await session.createSessionPostAwaitingRelay(
       url: "https://example.com/path",
       note: nil,
-      session: sessionEntity,
+      session: sessionEntity, reviewedPeerPubkeys: [peerPubkey],
       timeoutSeconds: shortRelayMutationTimeoutSeconds,
       pollIntervalSeconds: shortRelayMutationPollIntervalSeconds
     )

@@ -102,9 +102,19 @@ final class AppSession: ObservableObject {
   struct RootPostDraft {
     let payload: LinkstrPayload
     let ownerPubkey: String
-    let senderPubkey: String
     let recipientPubkeys: [String]
     let normalizedURL: String
+
+    init(ownerPubkey: String, sessionID: String, recipientPubkeys: [String], normalizedURL: String, note: String?) {
+      self.ownerPubkey = ownerPubkey
+      self.recipientPubkeys = recipientPubkeys
+      self.normalizedURL = normalizedURL
+      let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+      payload = LinkstrPayload(
+        conversationID: sessionID, rootID: "", kind: .root, url: normalizedURL,
+        note: trimmed?.isEmpty == false ? trimmed : nil,
+        timestamp: Int64(Date.now.timeIntervalSince1970))
+    }
   }
 
   struct ReactionDraft {
@@ -117,18 +127,14 @@ final class AppSession: ObservableObject {
   struct RootDeletionDraft {
     let payload: LinkstrPayload
     let ownerPubkey: String
-    let senderPubkey: String
     let recipientPubkeys: [String]
-    let rootID: String
     let publishedTransportEventIDs: [String]
   }
 
   struct SessionDeletionDraft {
     let payload: LinkstrPayload
     let ownerPubkey: String
-    let senderPubkey: String
     let recipientPubkeys: [String]
-    let sessionID: String
     let hadStoredRootPosts: Bool
     let publishedTransportEventIDs: [String]
   }

@@ -87,28 +87,11 @@ extension AppSession {
     }
   }
 
-  func resolveDeletionRecipients(
-    sessionID: String,
-    ownerPubkey: String,
-    senderPubkey: String
-  ) -> [String]? {
-    do {
-      let knownMemberPubkeys = try messageStore.members(
-        sessionID: sessionID,
-        ownerPubkey: ownerPubkey,
-        activeOnly: false
-      ).map(\.memberPubkey)
-      let recipientPubkeys = NostrValueNormalizer.dedupedNormalizedPubkeyHexes(
-        knownMemberPubkeys + [senderPubkey])
-      guard recipientPubkeys.contains(senderPubkey) else {
-        composeError = "this post is no longer associated with a valid session membership set."
-        return nil
-      }
-      return recipientPubkeys
-    } catch {
-      composeError = error.localizedDescription
-      return nil
-    }
+  func resolveDeletionRecipients(sessionID: String, ownerPubkey: String) throws -> [String] {
+    let members = try messageStore.members(
+      sessionID: sessionID, ownerPubkey: ownerPubkey, activeOnly: false
+    )
+    return NostrValueNormalizer.dedupedNormalizedPubkeyHexes(members.map(\.memberPubkey) + [ownerPubkey])
   }
 
 }

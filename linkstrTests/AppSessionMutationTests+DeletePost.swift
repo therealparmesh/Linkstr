@@ -22,7 +22,7 @@ extension AppSessionMutationTests {
     let didCreate = await session.createSessionPostAwaitingRelay(
       url: "https://example.com/delete-me",
       note: "bye",
-      session: sessionEntity
+      session: sessionEntity, reviewedPeerPubkeys: [peerPubkey]
     )
     XCTAssertTrue(didCreate)
 

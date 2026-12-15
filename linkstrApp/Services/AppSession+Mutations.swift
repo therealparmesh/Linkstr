@@ -9,40 +9,52 @@ extension AppSession {
     url: String,
     note: String?,
     session: SessionEntity,
+    reviewedPeerPubkeys: Set<String>,
     timeoutSeconds: TimeInterval = RelayMutationDefaults.timeoutSeconds,
     pollIntervalSeconds: TimeInterval = RelayMutationDefaults.pollIntervalSeconds
   ) async -> Bool {
-    guard session.ownerPubkey == identityService.pubkeyHex else {
+    let owner = session.ownerPubkey
+    let sessionID = session.sessionID
+    guard owner == identityService.pubkeyHex else {
       composeError = "this session belongs to a different account."
       return false
     }
-    guard let draft = makeRootPostDraft(url: url, note: note, sessionID: session.sessionID) else {
+    guard let normalizedURL = LinkstrURLValidator.normalizedWebURL(from: url) else {
+      composeError = "enter a valid link."
+      return false
+    }
+    guard isCurrentUserActiveMember(of: session) else {
+      composeError = "you're no longer a member of this session."
       return false
     }
     let sourceService = nostrService
-
     do {
       try await prepareRelayMutationIfNeeded(
-        timeoutSeconds: timeoutSeconds,
-        pollIntervalSeconds: pollIntervalSeconds
-      )
-      try checkMutationContext(ownerPubkey: draft.ownerPubkey, sourceService: sourceService)
+        timeoutSeconds: timeoutSeconds, pollIntervalSeconds: pollIntervalSeconds)
+      try checkMutationContext(ownerPubkey: owner, sourceService: sourceService)
     } catch MutationPreparationError.relayBlocked {
       return false
     } catch {
-      reportMutationError(error, ownerPubkey: draft.ownerPubkey, sourceService: sourceService)
+      reportMutationError(error, ownerPubkey: owner, sourceService: sourceService)
       return false
     }
 
     guard
-      let readyDraft = makeRootPostDraft(
-        url: draft.normalizedURL, note: draft.payload.note, sessionID: draft.payload.conversationID
+      let recipients = resolveOutboundRecipients(
+        sessionID: sessionID, ownerPubkey: owner, senderPubkey: owner
       )
     else { return false }
-    if !isRelayPublicationEnabledForCurrentProcess() {
-      return createPostLocally(readyDraft)
+    // Membership can change between the tap and the first line of the send task.
+    guard recipients.allSatisfy({ $0 == owner || reviewedPeerPubkeys.contains($0) }) else {
+      composeError = "session members changed. review the recipients before sharing again."
+      return false
     }
-    return await createPostAwaitingRelayDelivery(readyDraft)
+    let draft = RootPostDraft(
+      ownerPubkey: owner, sessionID: sessionID, recipientPubkeys: recipients, normalizedURL: normalizedURL, note: note)
+    if !isRelayPublicationEnabledForCurrentProcess() {
+      return createPostLocally(draft)
+    }
+    return await createPostAwaitingRelayDelivery(draft)
   }
 
   @discardableResult
@@ -65,41 +77,37 @@ extension AppSession {
     pollIntervalSeconds: TimeInterval = RelayMutationDefaults.pollIntervalSeconds
   ) async -> Bool {
     guard !Task.isCancelled else { return false }
-    guard let draft = makeRootDeletionDraft(post: post) else {
-      return false
-    }
-    let sourceService = nostrService
-
-    if !isRelayPublicationEnabledForCurrentProcess() {
-      do {
-        try persistRootDeletion(draft, eventID: makeLocalEventID())
-        composeError = nil
-        return true
-      } catch {
-        report(error: error)
-        return false
-      }
-    }
-
-    do {
-      try await prepareRelayMutationIfNeeded(
-        timeoutSeconds: timeoutSeconds,
-        pollIntervalSeconds: pollIntervalSeconds
-      )
-      try checkMutationContext(ownerPubkey: draft.ownerPubkey, sourceService: sourceService)
-    } catch MutationPreparationError.relayBlocked {
-      return false
-    } catch {
-      reportMutationError(error, ownerPubkey: draft.ownerPubkey, sourceService: sourceService)
-      return false
-    }
-
     guard let keypair = identityService.keypair else {
       composeError = "you're signed out. sign in to manage this post."
       return false
     }
-
-    return await performRelayPostDeletion(draft: draft, keypair: keypair)
+    let owner = keypair.publicKey.hex
+    guard canDeletePost(post, owner: owner) else { return false }
+    let storageID = post.storageID
+    let sourceService = nostrService
+    do {
+      try await prepareRelayMutationIfNeeded(
+        timeoutSeconds: timeoutSeconds, pollIntervalSeconds: pollIntervalSeconds
+      )
+      try checkMutationContext(ownerPubkey: owner, sourceService: sourceService)
+      guard let current = try messageStore.message(storageID: storageID) else {
+        composeError = "this post is no longer available."
+        return false
+      }
+      guard canDeletePost(current, owner: owner) else { return false }
+      let draft = try makeRootDeletionDraft(post: current, owner: owner)
+      if isRelayPublicationEnabledForCurrentProcess() {
+        return await performRelayPostDeletion(draft: draft, keypair: keypair)
+      }
+      try persistRootDeletion(draft, eventID: makeLocalEventID())
+      composeError = nil
+      return true
+    } catch MutationPreparationError.relayBlocked {
+      return false
+    } catch {
+      reportMutationError(error, ownerPubkey: owner, sourceService: sourceService)
+      return false
+    }
   }
 
   private func performRelayPostDeletion(draft: RootDeletionDraft, keypair: Keypair) async -> Bool {
@@ -180,97 +188,35 @@ extension AppSession {
 // MARK: - Post Draft Construction & Persistence
 
 extension AppSession {
-  func makeRootDeletionDraft(post: SessionMessageEntity) -> RootDeletionDraft? {
+  private func canDeletePost(_ post: SessionMessageEntity, owner: String) -> Bool {
     guard post.kind == .root else {
       composeError = "only root posts can be deleted."
-      return nil
+      return false
     }
-    guard let keypair = identityService.keypair, let ownerPubkey = identityService.pubkeyHex else {
-      composeError = "you're signed out. sign in to manage this post."
-      return nil
-    }
-    guard post.ownerPubkey == ownerPubkey else {
+    guard post.ownerPubkey == owner else {
       composeError = "this post belongs to a different account."
-      return nil
+      return false
     }
-    let senderHash = LocalDataCrypto.shared.digestHex(keypair.publicKey.hex)
-    guard post.senderMatchesHash(senderHash) else {
+    guard post.senderMatchesHash(LocalDataCrypto.shared.digestHex(owner)) else {
       composeError = "you can only delete posts you sent."
-      return nil
+      return false
     }
+    return true
+  }
 
-    guard
-      let recipientPubkeys = resolveDeletionRecipients(
-        sessionID: post.conversationID,
-        ownerPubkey: ownerPubkey,
-        senderPubkey: keypair.publicKey.hex
-      )
-    else {
-      return nil
-    }
-
-    let timestamp = Int64(Date.now.timeIntervalSince1970)
-    return RootDeletionDraft(
+  private func makeRootDeletionDraft(post: SessionMessageEntity, owner: String) throws -> RootDeletionDraft {
+    RootDeletionDraft(
       payload: LinkstrPayload(
         conversationID: post.conversationID,
         rootID: post.rootID,
         kind: .rootDelete,
         url: nil,
         note: nil,
-        timestamp: timestamp
+        timestamp: Int64(Date.now.timeIntervalSince1970)
       ),
-      ownerPubkey: ownerPubkey,
-      senderPubkey: keypair.publicKey.hex,
-      recipientPubkeys: recipientPubkeys,
-      rootID: post.rootID,
+      ownerPubkey: owner,
+      recipientPubkeys: try resolveDeletionRecipients(sessionID: post.conversationID, ownerPubkey: owner),
       publishedTransportEventIDs: post.publishedTransportEventIDs
-    )
-  }
-
-  func makeRootPostDraft(
-    url: String,
-    note: String?,
-    sessionID: String
-  ) -> RootPostDraft? {
-    guard let normalizedURL = LinkstrURLValidator.normalizedWebURL(from: url) else {
-      composeError = "enter a valid url."
-      return nil
-    }
-
-    guard let keypair = identityService.keypair, let ownerPubkey = identityService.pubkeyHex else {
-      composeError = "you're signed out. sign in to send posts."
-      return nil
-    }
-
-    guard
-      let recipientPubkeys = resolveOutboundRecipients(
-        sessionID: sessionID,
-        ownerPubkey: ownerPubkey,
-        senderPubkey: keypair.publicKey.hex
-      )
-    else { return nil }
-    guard !recipientPubkeys.isEmpty else {
-      composeError = "this session has no active members."
-      return nil
-    }
-
-    let trimmedNote = note?.trimmingCharacters(in: .whitespacesAndNewlines)
-    let normalizedNote = (trimmedNote?.isEmpty == false) ? trimmedNote : nil
-    let timestamp = Int64(Date.now.timeIntervalSince1970)
-
-    return RootPostDraft(
-      payload: LinkstrPayload(
-        conversationID: sessionID,
-        rootID: "",
-        kind: .root,
-        url: normalizedURL,
-        note: normalizedNote,
-        timestamp: timestamp
-      ),
-      ownerPubkey: ownerPubkey,
-      senderPubkey: keypair.publicKey.hex,
-      recipientPubkeys: recipientPubkeys,
-      normalizedURL: normalizedURL
     )
   }
 
@@ -285,7 +231,7 @@ extension AppSession {
     guard
       try !messageStore.hasRootDeletion(
         ownerPubkey: draft.ownerPubkey, sessionID: sessionID,
-        rootID: receipt.rumorEventID, deletedByPubkey: draft.senderPubkey
+        rootID: receipt.rumorEventID, deletedByPubkey: draft.ownerPubkey
       )
     else {
       composeError = "this post is no longer available."
@@ -306,10 +252,11 @@ extension AppSession {
       conversationID: sessionID,
       rootID: receipt.rumorEventID,
       kind: .root,
-      senderPubkey: draft.senderPubkey,
+      senderPubkey: draft.ownerPubkey,
       url: draft.normalizedURL,
       note: draft.payload.note,
       timestamp: timestamp,
+      isArchived: session.isArchived,
       readAt: .now,
       linkType: URLClassifier.classify(draft.normalizedURL),
       publishedTransportEventIDs: receipt.publishedEventIDs
@@ -318,19 +265,19 @@ extension AppSession {
     return true
   }
 
-  func persistRootDeletion(_ draft: RootDeletionDraft, eventID: String) throws {
+  private func persistRootDeletion(_ draft: RootDeletionDraft, eventID: String) throws {
     try messageStore.applyRootDeletion(
       ApplyRootDeletionParams(
         ownerPubkey: draft.ownerPubkey,
         sessionID: draft.payload.conversationID,
-        rootID: draft.rootID,
-        deletedByPubkey: draft.senderPubkey,
+        rootID: draft.payload.rootID,
+        deletedByPubkey: draft.ownerPubkey,
         updatedAt: Date(timeIntervalSince1970: TimeInterval(draft.payload.timestamp)),
         eventID: eventID
       ))
     discardPendingPostUpdates(
       sessionID: draft.payload.conversationID,
-      rootID: draft.rootID
+      rootID: draft.payload.rootID
     )
   }
 

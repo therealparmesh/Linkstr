@@ -94,7 +94,7 @@ private struct ShareExtensionScreen: View {
             linkPreview(share.url)
             VStack(spacing: 0) {
               actionRow(
-                "new post", subtitle: "choose a session and add a note",
+                "share a link", subtitle: "choose a session and add a note",
                 icon: "square.and.pencil", action: .shareLink)
               Rectangle().fill(LinkstrTheme.separator).frame(height: 1)
                 .accessibilityHidden(true)

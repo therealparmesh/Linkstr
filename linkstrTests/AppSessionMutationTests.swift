@@ -8,12 +8,11 @@ final class AppSessionMutationTests: AppSessionTestCase {
   private func makePostFixture(_ session: AppSession, in container: ModelContainer) throws -> SessionEntity {
     try session.identityService.createNewIdentity()
     let myPubkey = try XCTUnwrap(session.identityService.pubkeyHex)
-    let peerPubkey = try TestKeyMaterialFactory.makePubkeyHex()
     return try insertSessionFixture(
       in: container.mainContext,
       ownerPubkey: myPubkey,
       createdByPubkey: myPubkey,
-      memberPubkeys: [myPubkey, peerPubkey]
+      memberPubkeys: [myPubkey]
     )
   }
 
@@ -27,7 +26,7 @@ final class AppSessionMutationTests: AppSessionTestCase {
     let didCreate = await session.createSessionPostAwaitingRelay(
       url: "https://example.com/path",
       note: nil,
-      session: sessionEntity,
+      session: sessionEntity, reviewedPeerPubkeys: [],
       timeoutSeconds: shortRelayMutationTimeoutSeconds,
       pollIntervalSeconds: shortRelayMutationPollIntervalSeconds
     )
@@ -89,7 +88,7 @@ final class AppSessionMutationTests: AppSessionTestCase {
     let didCreate = await session.createSessionPostAwaitingRelay(
       url: "https://example.com/path",
       note: nil,
-      session: sessionEntity,
+      session: sessionEntity, reviewedPeerPubkeys: [],
       timeoutSeconds: shortRelayMutationTimeoutSeconds,
       pollIntervalSeconds: shortRelayMutationPollIntervalSeconds
     )
@@ -123,7 +122,7 @@ final class AppSessionMutationTests: AppSessionTestCase {
     let didCreate = await session.createSessionPostAwaitingRelay(
       url: "https://example.com/path",
       note: nil,
-      session: sessionEntity,
+      session: sessionEntity, reviewedPeerPubkeys: [peerPubkey],
       timeoutSeconds: shortRelayMutationTimeoutSeconds,
       pollIntervalSeconds: shortRelayMutationPollIntervalSeconds
     )
@@ -149,7 +148,7 @@ final class AppSessionMutationTests: AppSessionTestCase {
     let didCreate = await session.createSessionPostAwaitingRelay(
       url: "https://example.com/path",
       note: "hello",
-      session: sessionEntity
+      session: sessionEntity, reviewedPeerPubkeys: [peerPubkey]
     )
 
     XCTAssertTrue(didCreate)
@@ -192,7 +191,7 @@ final class AppSessionMutationTests: AppSessionTestCase {
     let didCreate = await session.createSessionPostAwaitingRelay(
       url: "https://example.com/path",
       note: "hello",
-      session: sessionEntity,
+      session: sessionEntity, reviewedPeerPubkeys: [peerPubkey],
       timeoutSeconds: shortRelayMutationTimeoutSeconds,
       pollIntervalSeconds: shortRelayMutationPollIntervalSeconds
     )
@@ -233,7 +232,8 @@ extension AppSessionMutationTests {
           in: container.mainContext, ownerPubkey: owner, createdByPubkey: owner, memberPubkeys: [owner]
         )
         let publication = Task {
-          await session.createSessionPostAwaitingRelay(url: "https://example.com", note: nil, session: target)
+          await session.createSessionPostAwaitingRelay(
+            url: "https://example.com", note: nil, session: target, reviewedPeerPubkeys: [])
         }
         await fulfillment(of: [started], timeout: asyncExpectationTimeoutSeconds)
         switch transition {

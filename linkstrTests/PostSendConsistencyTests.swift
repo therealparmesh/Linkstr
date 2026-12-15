@@ -28,7 +28,8 @@ final class PostSendConsistencyTests: AppSessionTestCase {
         in: container.mainContext, ownerPubkey: owner, createdByPubkey: owner, memberPubkeys: [owner]
       )
       let publication = Task {
-        await session.createSessionPostAwaitingRelay(url: "https://example.com", note: "original", session: target)
+        await session.createSessionPostAwaitingRelay(
+          url: "https://example.com", note: "original", session: target, reviewedPeerPubkeys: [])
       }
       await fulfillment(of: [started], timeout: asyncExpectationTimeoutSeconds)
       try persistEcho(session, owner: owner, payload: XCTUnwrap(sent), deletePost: deletePost)
@@ -76,56 +77,85 @@ final class PostSendConsistencyTests: AppSessionTestCase {
     }
   }
 
-  func testPostRechecksMembersWithoutChangingDestinationAfterWaitingForARelay() async throws {
-    for senderRemoved in [false, true] {
-      var connected = false
-      var checkedConnection = false
-      var recipients: [String] = []
-      var sentSessionID: String?
-      let started = expectation(description: "waiting for connection")
-      let (session, container) = try makeSession(
-        disableNostrStartup: false,
-        hasConnectedRelays: {
-          if !checkedConnection {
-            checkedConnection = true
-            started.fulfill()
-          }
-          return connected
-        },
-        sendPayload: { payload, targets in
-          sentSessionID = payload.conversationID
-          recipients = targets
-          return SentPayloadReceipt(rumorEventID: "sent-post", publishedEventIDs: [])
-        }
-      )
-      try session.identityService.createNewIdentity()
-      let owner = try XCTUnwrap(session.identityService.pubkeyHex)
-      let formerMember = try TestKeyMaterialFactory.makePubkeyHex()
-      let newMember = try TestKeyMaterialFactory.makePubkeyHex()
-      let target = try insertSessionFixture(
-        in: container.mainContext, ownerPubkey: owner, createdByPubkey: owner, memberPubkeys: [owner, formerMember]
-      )
-      container.mainContext.insert(RelayEntity(url: "wss://relay.example.com"))
-      try container.mainContext.save()
-      let publication = Task {
-        await session.createSessionPostAwaitingRelay(url: "https://example.com", note: nil, session: target)
-      }
-      await fulfillment(of: [started], timeout: asyncExpectationTimeoutSeconds)
-      _ = try insertSessionFixture(
-        in: container.mainContext, ownerPubkey: owner, createdByPubkey: owner,
-        memberPubkeys: [owner], sessionID: "newer-destination"
-      )
-      try session.messageStore.applyMemberSnapshot(
-        ownerPubkey: owner, sessionID: target.sessionID,
-        memberPubkeys: senderRemoved ? [newMember] : [owner, newMember], updatedAt: .now, eventID: "members-update"
-      )
-      connected = true
-      let didSend = await publication.value
+  func testPostCannotReachAMemberAddedBeforeTheSendTaskStarts() async throws {
+    let (session, container) = try makeSession(
+      disableNostrStartup: false, hasConnectedRelays: { true },
+      sendPayload: { _, _ in
+        XCTFail("a solo draft cannot be sent to a new member")
+        throw CancellationError()
+      })
+    try session.identityService.createNewIdentity()
+    let owner = try XCTUnwrap(session.identityService.pubkeyHex)
+    let target = try insertSessionFixture(
+      in: container.mainContext, ownerPubkey: owner, createdByPubkey: owner, memberPubkeys: [owner])
+    let send = Task {
+      await session.createSessionPostAwaitingRelay(
+        url: "https://example.com", note: nil, session: target, reviewedPeerPubkeys: [])
+    }
+    try session.messageStore.applyMemberSnapshot(
+      ownerPubkey: owner, sessionID: target.sessionID, memberPubkeys: [owner, TestKeyMaterialFactory.makePubkeyHex()],
+      updatedAt: .now, eventID: "new-member")
+    let sent = await send.value
 
-      XCTAssertEqual(didSend, !senderRemoved)
-      XCTAssertEqual(sentSessionID, senderRemoved ? nil : target.sessionID)
-      XCTAssertEqual(Set(recipients), senderRemoved ? [] : [owner, newMember])
-      XCTAssertEqual(try fetchMessages(in: container.mainContext).count, senderRemoved ? 0 : 1)
+    XCTAssertFalse(sent)
+    XCTAssertTrue(try XCTUnwrap(session.takeComposeError()).contains("review the recipients"))
+    XCTAssertTrue(try fetchMessages(in: container.mainContext).isEmpty)
+  }
+
+  func testPostRequiresReviewForNewRecipientsButExcludesRemovedMembersOnReconnect() async throws {
+    let formerMember = try TestKeyMaterialFactory.makePubkeyHex()
+    let newMember = try TestKeyMaterialFactory.makePubkeyHex()
+    try await checkRecipients(formerMember: formerMember, peers: [formerMember], senderRemoved: true)
+    try await checkRecipients(formerMember: formerMember, peers: [])
+    try await checkRecipients(formerMember: formerMember, peers: [newMember])
+    try await checkRecipients(formerMember: formerMember, peers: [formerMember, newMember])
+  }
+
+  private func checkRecipients(formerMember: String, peers: [String], senderRemoved: Bool = false) async throws {
+    let relay = ReconnectingRelay()
+    var recipients: [String] = []
+    var sentSessionID: String?
+    let (session, container) = try makeSession(
+      disableNostrStartup: false,
+      hasConnectedRelays: relay.isConnected,
+      sendPayload: { payload, targets in
+        sentSessionID = payload.conversationID
+        recipients = targets
+        return SentPayloadReceipt(rumorEventID: "sent-post", publishedEventIDs: [])
+      }
+    )
+    try session.identityService.createNewIdentity()
+    let owner = try XCTUnwrap(session.identityService.pubkeyHex)
+    let target = try insertSessionFixture(
+      in: container.mainContext, ownerPubkey: owner, createdByPubkey: owner, memberPubkeys: [owner, formerMember]
+    )
+    container.mainContext.insert(RelayEntity(url: "wss://relay.example.com"))
+    try container.mainContext.save()
+    let publication = Task {
+      await session.createSessionPostAwaitingRelay(
+        url: "https://example.com", note: nil, session: target, reviewedPeerPubkeys: [formerMember])
+    }
+    await fulfillment(of: [relay.waiting], timeout: asyncExpectationTimeoutSeconds)
+    _ = try insertSessionFixture(
+      in: container.mainContext, ownerPubkey: owner, createdByPubkey: owner,
+      memberPubkeys: [owner], sessionID: "newer-destination"
+    )
+    let members = senderRemoved ? peers : [owner] + peers
+    try session.messageStore.applyMemberSnapshot(
+      ownerPubkey: owner, sessionID: target.sessionID, memberPubkeys: members, updatedAt: .now, eventID: "change")
+    relay.connected = true
+    let didSend = await publication.value
+
+    XCTAssertEqual(didSend, members == [owner])
+    XCTAssertEqual(sentSessionID, didSend ? target.sessionID : nil)
+    XCTAssertEqual(recipients, didSend ? [owner] : [])
+    XCTAssertEqual(try fetchMessages(in: container.mainContext).count, didSend ? 1 : 0)
+    if peers.contains(where: { $0 != formerMember }) {
+      XCTAssertNotNil(session.takeComposeError())
+      let retried = await session.createSessionPostAwaitingRelay(
+        url: "https://example.com", note: nil, session: target, reviewedPeerPubkeys: Set(peers))
+      XCTAssertTrue(retried)
+      XCTAssertEqual(Set(recipients), Set(members))
     }
   }
 
@@ -152,7 +182,8 @@ final class PostSendConsistencyTests: AppSessionTestCase {
         in: container.mainContext, ownerPubkey: owner, createdByPubkey: owner, memberPubkeys: [owner]
       )
       let publication = Task {
-        await session.createSessionPostAwaitingRelay(url: "https://example.com", note: nil, session: target)
+        await session.createSessionPostAwaitingRelay(
+          url: "https://example.com", note: nil, session: target, reviewedPeerPubkeys: [])
       }
       await fulfillment(of: [started], timeout: asyncExpectationTimeoutSeconds)
       if deleteSession {
@@ -175,5 +206,31 @@ final class PostSendConsistencyTests: AppSessionTestCase {
         XCTAssertEqual(posts.first?.timestamp, Date(timeIntervalSince1970: TimeInterval(try XCTUnwrap(sent).timestamp)))
       }
     }
+  }
+
+  func testPostsInsertedAfterArchiveInheritSessionVisibility() async throws {
+    let (session, container) = try makeSession()
+    try session.identityService.createNewIdentity()
+    let owner = try XCTUnwrap(session.identityService.pubkeyHex)
+    let peer = try TestKeyMaterialFactory.makePubkeyHex()
+    let target = try insertSessionFixture(
+      in: container.mainContext, ownerPubkey: owner, createdByPubkey: owner, memberPubkeys: [owner, peer])
+    XCTAssertTrue(session.setSessionArchived(sessionID: target.sessionID, archived: true))
+    let sent = await session.createSessionPostAwaitingRelay(
+      url: "https://example.com", note: nil, session: target, reviewedPeerPubkeys: [peer])
+    XCTAssertTrue(sent)
+    let timestamp = Int64(Date.now.timeIntervalSince1970) + 2
+    session.persistIncoming(
+      ReceivedDirectMessage(
+        eventID: "incoming", transportEventID: nil, senderPubkey: peer,
+        payload: LinkstrPayload(
+          conversationID: target.sessionID, rootID: "", kind: .root, url: "https://example.com/other", note: nil,
+          timestamp: timestamp),
+        createdAt: Date(timeIntervalSince1970: TimeInterval(timestamp)), source: .historical))
+    let posts = try fetchMessages(in: container.mainContext)
+    XCTAssertEqual(posts.count, 2)
+    XCTAssertTrue(posts.allSatisfy(\.isArchived))
+    XCTAssertTrue(session.setSessionArchived(sessionID: target.sessionID, archived: false))
+    XCTAssertTrue(posts.allSatisfy { !$0.isArchived })
   }
 }

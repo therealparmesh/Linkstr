@@ -1,58 +1,12 @@
 import SwiftUI
 
-// MARK: - ShareComposerView Helpers
-
-extension ShareComposerView {
-  func sendSharedLink() {
-    guard let normalizedURL else { return }
-    guard let selectedSession = activeSessions.first(where: { $0.sessionID == selectedSessionID }) else { return }
-    guard !isSending else { return }
-
-    let targetSessionID = selectedSession.sessionID
-    let targetSessionName = selectedSession.name
-    let requestID = deepLinkHandler.latestRequestID
-
-    link = normalizedURL
-    focusedField = nil
-    mutationFeedback.clear()
-
-    let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
-    isSending = true
-
-    Task { @MainActor in
-      let result = await appSession.performFormMutation {
-        await appSession.createSessionPostAwaitingRelay(
-          url: normalizedURL,
-          note: trimmedNote.isEmpty ? nil : trimmedNote,
-          session: selectedSession
-        )
-      }
-      isSending = false
-      guard deepLinkHandler.latestRequestID == requestID, deepLinkHandler.pendingShareDraft == draft else { return }
-      if result.didSucceed {
-        #if canImport(UIKit)
-          let haptic = UINotificationFeedbackGenerator()
-          haptic.prepare()
-          haptic.notificationOccurred(.success)
-        #endif
-        appSession.requestSessionNavigation(to: targetSessionID)
-        LinkstrToast.showSuccess("shared to \(targetSessionName)")
-        deepLinkHandler.clearShareDraft(matching: draft)
-      } else {
-        mutationFeedback.record(errorMessage: result.errorMessage)
-      }
-    }
-  }
-}
-
-// MARK: - Share Session Picker
-
 struct ShareSessionPickerSheet: View {
   @Environment(\.dismiss) private var dismiss
 
   let sessions: [SessionEntity]
   let avatarsBySessionID: [String: [SessionMemberAvatar]]
   @Binding var selectedSessionID: String?
+  let createSession: () -> Void
 
   @FocusState private var isEditingField: Bool
   @State private var query = ""
@@ -95,7 +49,7 @@ struct ShareSessionPickerSheet: View {
       .linkstrSheetHeader(title: "choose a session") {
         LinkstrHeaderButton(title: "close session picker", icon: "xmark") { dismiss() }
       } actions: {
-        EmptyView()
+        LinkstrHeaderButton(title: "new session", icon: "plus", action: createSession)
       }
     }
     .preferredColorScheme(.dark)
@@ -129,6 +83,7 @@ struct ShareSessionPickerSheet: View {
             )
           }
           .buttonStyle(.plain)
+          .accessibilityAddTraits(selectedSessionID == sessionEntity.sessionID ? .isSelected : [])
 
           if sessionEntity.storageID != lastSessionID {
             LinkstrListRowDivider(leadingInset: 50 + LinkstrTheme.rowSpacing)
@@ -148,10 +103,7 @@ struct ShareSelectedSessionRow: View {
     HStack(spacing: LinkstrTheme.rowSpacing) {
       SessionAvatarCluster(members: memberAvatars)
 
-      Text(session.name)
-        .font(LinkstrTheme.font(.subheadline, weight: .semibold))
-        .foregroundStyle(LinkstrTheme.textPrimary)
-        .multilineTextAlignment(.leading)
+      ShareSessionLabel(session: session, members: memberAvatars)
 
       if isSelectable {
         Spacer(minLength: 8)
@@ -159,11 +111,12 @@ struct ShareSelectedSessionRow: View {
       }
     }
     .linkstrInputField()
+    .accessibilityElement(children: .combine)
     .contentShape(Rectangle())
   }
 }
 
-struct ShareSessionPickerRow: View {
+private struct ShareSessionPickerRow: View {
   let session: SessionEntity
   let memberAvatars: [SessionMemberAvatar]
   let isSelected: Bool
@@ -172,18 +125,7 @@ struct ShareSessionPickerRow: View {
     HStack(spacing: LinkstrTheme.rowSpacing) {
       SessionAvatarCluster(members: memberAvatars)
 
-      VStack(alignment: .leading, spacing: LinkstrTheme.metaSpacing) {
-        Text(session.name)
-          .font(LinkstrTheme.font(.headline, weight: .semibold))
-          .foregroundStyle(LinkstrTheme.textPrimary)
-          .fixedSize(horizontal: false, vertical: true)
-
-        Text(session.updatedAt.linkstrListTimestampLabel)
-          .font(LinkstrTheme.font(.caption, weight: .medium))
-          .foregroundStyle(LinkstrTheme.textSecondary)
-          .fixedSize(horizontal: false, vertical: true)
-      }
-
+      ShareSessionLabel(session: session, members: memberAvatars, compact: true)
       Spacer(minLength: 8)
 
       Group {
@@ -202,6 +144,32 @@ struct ShareSessionPickerRow: View {
     .padding(.vertical, LinkstrTheme.listRowVerticalPadding)
     .contentShape(Rectangle())
     .accessibilityElement(children: .combine)
-    .accessibilityAddTraits(isSelected ? .isSelected : [])
+  }
+}
+
+private struct ShareSessionLabel: View {
+  let session: SessionEntity
+  let members: [SessionMemberAvatar]
+  var compact = false
+
+  private var recipients: String {
+    guard !members.isEmpty else { return "only you" }
+    let visible = members.prefix(compact ? 3 : members.count)
+    let names = visible.map(\.identity.displayName)
+    let suffix = members.count > names.count ? " +\(members.count - names.count) more" : ""
+    return names.joined(separator: ", ") + suffix
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: LinkstrTheme.metaSpacing) {
+      Text(session.name)
+        .font(LinkstrTheme.font(.headline, weight: .semibold))
+        .foregroundStyle(LinkstrTheme.textPrimary)
+      Text(recipients)
+        .font(LinkstrTheme.font(.caption))
+        .foregroundStyle(LinkstrTheme.textSecondary)
+    }
+    .multilineTextAlignment(.leading)
+    .fixedSize(horizontal: false, vertical: true)
   }
 }

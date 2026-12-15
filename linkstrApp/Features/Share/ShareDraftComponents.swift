@@ -169,6 +169,8 @@ struct LinkstrShareFooter: View {
   let status: LinkstrSheetFooterStatus?
   let canSend: Bool
   let isSending: Bool
+  let editingDestination: String?
+  let endEditing: () -> Void
   let send: () -> Void
 
   var body: some View {
@@ -180,26 +182,39 @@ struct LinkstrShareFooter: View {
           .multilineTextAlignment(.center)
       }
 
-      Button(action: send) {
-        if isSending {
-          Label {
-            Text("sharing link…")
-          } icon: {
-            ProgressView()
-              .controlSize(.small)
-              .tint(LinkstrTheme.textSecondary)
-              .accessibilityHidden(true)
-          }
-          .frame(maxWidth: .infinity)
-        } else {
-          LinkstrActionButtonLabel(title: "share to session", systemImage: "paperplane")
+      if let editingDestination {
+        HStack(spacing: LinkstrTheme.compactSpacing) {
+          LinkstrHeaderButton(title: "done", icon: "keyboard.chevron.compact.down", action: endEditing)
+          Text(editingDestination)
+            .font(LinkstrTheme.font(.subheadline, weight: .semibold))
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .frame(maxWidth: .infinity, alignment: .leading)
+          LinkstrHeaderButton(title: "share to session", icon: "paperplane.fill", action: send)
+            .disabled(!canSend)
         }
+      } else {
+        Button(action: send) {
+          if isSending {
+            Label {
+              Text("sharing link…")
+            } icon: {
+              ProgressView()
+                .controlSize(.small)
+                .tint(LinkstrTheme.textSecondary)
+                .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity)
+          } else {
+            LinkstrActionButtonLabel(title: "share to session", systemImage: "paperplane")
+          }
+        }
+        .linkstrPrimaryButton()
+        .disabled(!canSend)
       }
-      .linkstrPrimaryButton()
-      .disabled(!canSend)
     }
     .padding(.horizontal, LinkstrTheme.screenHorizontalPadding)
-    .padding(.vertical, LinkstrTheme.listRowVerticalPadding)
+    .padding(.vertical, editingDestination == nil ? LinkstrTheme.listRowVerticalPadding : 0)
     .linkstrReadableContent()
     .background(LinkstrTheme.background)
     .overlay(alignment: .top) { LinkstrListRowDivider(leadingInset: 0) }

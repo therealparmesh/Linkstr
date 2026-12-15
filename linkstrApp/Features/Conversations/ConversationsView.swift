@@ -13,21 +13,22 @@ private struct SessionSummary: Identifiable {
 }
 
 @MainActor
-struct SessionMemberAvatar: Identifiable {
-  let id: String
-  let name: String?
+struct SessionMemberAvatar {
+  let pubkey: String
+  let identity: LinkstrResolvedIdentity
 
   static func grouped(
     _ members: [SessionMemberEntity], sessionIDs: Set<String>, ownerHash: String,
-    contacts: [String: ContactEntity], appSession: AppSession
+    contacts: [String: ContactEntity], appSession: AppSession, limit: Int = .max
   ) -> [String: [Self]] {
     var result: [String: [Self]] = [:]
     for member in members where sessionIDs.contains(member.sessionID) {
-      guard result[member.sessionID, default: []].count < 3, !member.memberMatchesHash(ownerHash) else { continue }
-      let name =
-        (contacts[member.memberPubkey].map { appSession.resolvedIdentity(for: $0) }
-        ?? appSession.resolvedIdentity(for: member.memberPubkey, contacts: [])).avatarName
-      result[member.sessionID, default: []].append(.init(id: member.memberPubkeyHash, name: name))
+      guard result[member.sessionID, default: []].count < limit, !member.memberMatchesHash(ownerHash) else { continue }
+      let key = member.memberPubkey
+      let identity =
+        contacts[key].map { appSession.resolvedIdentity(for: $0) }
+        ?? appSession.resolvedIdentity(for: key, contacts: [])
+      result[member.sessionID, default: []].append(.init(pubkey: key, identity: identity))
     }
     return result
   }
@@ -118,7 +119,8 @@ struct ConversationsView: View {
 
     let contactIndex = Dictionary(contacts.map { ($0.targetPubkey, $0) }, uniquingKeysWith: { first, _ in first })
     let avatars = SessionMemberAvatar.grouped(
-      members, sessionIDs: visibleSessionIDs, ownerHash: ownerPubkeyHash, contacts: contactIndex, appSession: appSession
+      members, sessionIDs: visibleSessionIDs, ownerHash: ownerPubkeyHash, contacts: contactIndex,
+      appSession: appSession, limit: 3
     )
     return
       visibleSessions
@@ -149,7 +151,7 @@ struct ConversationsView: View {
     if let text = LinkstrPostPreview.text(post.note) ?? LinkstrPostPreview.title(for: post) {
       return "\(sender): \(text)"
     }
-    let kind = LinkstrPostPreview.kind(for: post.url) ?? "link"
+    let kind = LinkstrPostPreview.kind(for: post.url)?.rawValue ?? "link"
     return "\(sender) shared a \(kind)"
   }
 }
@@ -225,7 +227,7 @@ private struct ConversationsContentView: View {
         LinkstrCenteredEmptyStateView(
           title: "no sessions",
           systemImage: "rectangle.stack.badge.plus",
-          description: "create a private session to share links with your people.",
+          description: "save links for yourself or share them with a private group.",
           actionTitle: "new session",
           actionSystemImage: "plus",
           action: createSession
@@ -320,7 +322,9 @@ private struct SessionRowView: View {
           }
           .frame(maxWidth: .infinity, alignment: .leading)
 
-          if let post = summary.latestPost, !dynamicTypeSize.isAccessibilitySize {
+          if let post = summary.latestPost, !dynamicTypeSize.isAccessibilitySize,
+            LinkstrPostPreview.showsThumbnail(for: post)
+          {
             LinkstrPostThumbnail(post: post, width: 47, height: 47, size: .listRow)
           }
         }
@@ -375,7 +379,7 @@ struct SessionAvatarCluster: View {
       case 1:
         avatar(members[0], size: 42)
       default:
-        ForEach(Array(members.enumerated()), id: \.element.id) { index, member in
+        ForEach(Array(members.prefix(3).enumerated()), id: \.element.pubkey) { index, member in
           avatar(member, size: 29)
             .overlay { Circle().strokeBorder(LinkstrTheme.background, lineWidth: 1.5) }
             .offset(
@@ -390,6 +394,6 @@ struct SessionAvatarCluster: View {
   }
 
   private func avatar(_ member: SessionMemberAvatar, size: CGFloat) -> some View {
-    LinkstrContactAvatar(name: member.name, size: size, seed: member.id)
+    LinkstrContactAvatar(name: member.identity.avatarName, size: size, seed: member.identity.npub)
   }
 }

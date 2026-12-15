@@ -37,7 +37,7 @@ final class AppSessionPushTests: AppSessionTestCase {
     let didCreate = await session.createSessionPostAwaitingRelay(
       url: "https://example.com/path",
       note: "hello",
-      session: sessionEntity,
+      session: sessionEntity, reviewedPeerPubkeys: [peerPubkey],
       timeoutSeconds: shortRelayMutationTimeoutSeconds,
       pollIntervalSeconds: shortRelayMutationPollIntervalSeconds
     )

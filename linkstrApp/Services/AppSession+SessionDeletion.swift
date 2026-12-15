@@ -9,43 +9,39 @@ extension AppSession {
     pollIntervalSeconds: TimeInterval = RelayMutationDefaults.pollIntervalSeconds
   ) async -> Bool {
     guard !Task.isCancelled else { return false }
-    guard let draft = makeSessionDeletionDraft(session: session) else {
-      return false
-    }
-    let sourceService = nostrService
-
-    if !isRelayPublicationEnabledForCurrentProcess() {
-      return persistLocalSessionDeletion(draft)
-    }
-
-    do {
-      try await prepareRelayMutationIfNeeded(
-        timeoutSeconds: timeoutSeconds,
-        pollIntervalSeconds: pollIntervalSeconds
-      )
-      try checkMutationContext(ownerPubkey: draft.ownerPubkey, sourceService: sourceService)
-    } catch MutationPreparationError.relayBlocked {
-      return false
-    } catch {
-      reportMutationError(error, ownerPubkey: draft.ownerPubkey, sourceService: sourceService)
-      return false
-    }
-
     guard let keypair = identityService.keypair else {
       composeError = "you're signed out. sign in to manage this session."
       return false
     }
-
-    return await publishSessionDeletion(draft: draft, keypair: keypair)
-  }
-
-  private func persistLocalSessionDeletion(_ draft: SessionDeletionDraft) -> Bool {
+    guard canManageSession(for: session) else {
+      composeError = "only the session creator can delete this session."
+      return false
+    }
+    let owner = keypair.publicKey.hex
+    let sessionID = session.sessionID
+    let sourceService = nostrService
     do {
+      try await prepareRelayMutationIfNeeded(
+        timeoutSeconds: timeoutSeconds, pollIntervalSeconds: pollIntervalSeconds
+      )
+      try checkMutationContext(ownerPubkey: owner, sourceService: sourceService)
+      guard let current = try messageStore.session(sessionID: sessionID, ownerPubkey: owner),
+        canManageSession(for: current)
+      else {
+        composeError = "this session is no longer available."
+        return false
+      }
+      let draft = try makeSessionDeletionDraft(sessionID: sessionID, owner: owner)
+      if isRelayPublicationEnabledForCurrentProcess() {
+        return await publishSessionDeletion(draft: draft, keypair: keypair)
+      }
       try persistSessionDeletion(draft, eventID: makeLocalEventID())
       composeError = nil
       return true
+    } catch MutationPreparationError.relayBlocked {
+      return false
     } catch {
-      report(error: error)
+      reportMutationError(error, ownerPubkey: owner, sourceService: sourceService)
       return false
     }
   }
@@ -98,72 +94,36 @@ extension AppSession {
     }
   }
 
-  func makeSessionDeletionDraft(session: SessionEntity) -> SessionDeletionDraft? {
-    guard let keypair = identityService.keypair, let ownerPubkey = identityService.pubkeyHex else {
-      composeError = "you're signed out. sign in to manage this session."
-      return nil
-    }
-    guard canManageSession(for: session) else {
-      composeError = "only the session creator can delete this session."
-      return nil
-    }
-
-    guard
-      let recipientPubkeys = resolveDeletionRecipients(
-        sessionID: session.sessionID,
-        ownerPubkey: ownerPubkey,
-        senderPubkey: keypair.publicKey.hex
-      )
-    else {
-      return nil
-    }
-
-    let publishedTransportEventIDs: [String]
-    let hadStoredRootPosts: Bool
-    do {
-      publishedTransportEventIDs = try messageStore.knownSessionTransportEventIDs(
-        ownerPubkey: ownerPubkey,
-        sessionID: session.sessionID
-      )
-      hadStoredRootPosts = try messageStore.hasRootPosts(
-        ownerPubkey: ownerPubkey,
-        sessionID: session.sessionID
-      )
-    } catch {
-      composeError = error.localizedDescription
-      return nil
-    }
-
-    let timestamp = Int64(Date.now.timeIntervalSince1970)
-    return SessionDeletionDraft(
+  private func makeSessionDeletionDraft(sessionID: String, owner: String) throws -> SessionDeletionDraft {
+    SessionDeletionDraft(
       payload: LinkstrPayload(
-        conversationID: session.sessionID,
+        conversationID: sessionID,
         rootID: makeLocalEventID(),
         kind: .sessionDelete,
         url: nil,
         note: nil,
-        timestamp: timestamp
+        timestamp: Int64(Date.now.timeIntervalSince1970)
       ),
-      ownerPubkey: ownerPubkey,
-      senderPubkey: keypair.publicKey.hex,
-      recipientPubkeys: recipientPubkeys,
-      sessionID: session.sessionID,
-      hadStoredRootPosts: hadStoredRootPosts,
-      publishedTransportEventIDs: publishedTransportEventIDs
+      ownerPubkey: owner,
+      recipientPubkeys: try resolveDeletionRecipients(sessionID: sessionID, ownerPubkey: owner),
+      hadStoredRootPosts: try messageStore.hasRootPosts(ownerPubkey: owner, sessionID: sessionID),
+      publishedTransportEventIDs: try messageStore.knownSessionTransportEventIDs(
+        ownerPubkey: owner, sessionID: sessionID)
     )
   }
 
-  func persistSessionDeletion(_ draft: SessionDeletionDraft, eventID: String) throws {
+  private func persistSessionDeletion(_ draft: SessionDeletionDraft, eventID: String) throws {
+    let sessionID = draft.payload.conversationID
     _ = try messageStore.applySessionDeletion(
       ownerPubkey: draft.ownerPubkey,
-      sessionID: draft.sessionID,
-      deletedByPubkey: draft.senderPubkey,
+      sessionID: sessionID,
+      deletedByPubkey: draft.ownerPubkey,
       updatedAt: Date(timeIntervalSince1970: TimeInterval(draft.payload.timestamp)),
       eventID: eventID
     )
-    discardPendingIncomingSessionData(sessionID: draft.sessionID)
-    invalidateMemberIntervalCache(sessionID: draft.sessionID)
-    if pendingSessionNavigationRequest?.sessionID == draft.sessionID {
+    discardPendingIncomingSessionData(sessionID: sessionID)
+    invalidateMemberIntervalCache(sessionID: sessionID)
+    if pendingSessionNavigationRequest?.sessionID == sessionID {
       pendingSessionNavigationRequest = nil
     }
     schedulePushStateSync()

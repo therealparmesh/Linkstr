@@ -52,26 +52,42 @@ enum LinkstrPostPreview {
       provider == .generic
       ? (host.hasPrefix("www.") ? String(host.dropFirst(4)) : host)
       : (provider == .twitter ? "x" : provider.rawValue)
-    return kind(for: url).map { "\(name) \($0)" } ?? name
+    return kind(for: url).map { "\(name) \($0.rawValue)" } ?? name
   }
 
-  static func kind(for urlString: String?) -> String? {
-    guard let url = webURL(for: urlString) else { return nil }
-    return kind(for: url)
+  enum Kind: String {
+    case video, reel, post
+    case photoPost = "photo post"
+
+    var thumbnailIcon: String? {
+      switch self {
+      case .video, .reel: "play.fill"
+      case .photoPost: "photo"
+      case .post: nil
+      }
+    }
   }
 
-  private static func kind(for url: URL) -> String? {
+  static func showsThumbnail(for post: SessionMessageEntity) -> Bool {
+    post.thumbnailURL != nil || kind(for: post.url)?.thumbnailIcon != nil
+  }
+
+  static func kind(for urlString: String?) -> Kind? {
+    webURL(for: urlString).flatMap(kind(for:))
+  }
+
+  private static func kind(for url: URL) -> Kind? {
     if SocialURLHeuristics.isInstagramReelURL(url) || SocialURLHeuristics.isFacebookReelURL(url) {
-      return "reel"
+      return .reel
     }
     if URLClassifier.isDirectVideoURL(url) || SocialURLHeuristics.isYouTubeVideoURL(url)
       || SocialURLHeuristics.isRumbleVideoURL(url)
       || SocialURLHeuristics.isTikTokVideoURL(url) || SocialURLHeuristics.isFacebookVideoURL(url)
     {
-      return "video"
+      return .video
     }
-    if SocialURLHeuristics.isTikTokPhotoURL(url) { return "photo post" }
-    if SocialURLHeuristics.isTwitterStatusURL(url) || TelegramPost.id(for: url) != nil { return "post" }
+    if SocialURLHeuristics.isTikTokPhotoURL(url) { return .photoPost }
+    if SocialURLHeuristics.isTwitterStatusURL(url) || TelegramPost.id(for: url) != nil { return .post }
     return nil
   }
 }
@@ -84,22 +100,15 @@ struct LinkstrPostThumbnail: View {
   var cornerRadius = LinkstrTheme.thumbnailCornerRadius
   @State private var image: UIImage?
 
-  private var placeholderIcon: String {
-    switch LinkstrPostPreview.kind(for: post.url) {
-    case "video", "reel": "play.fill"
-    case "photo post": "photo"
-    default: "link"
-    }
-  }
-
   var body: some View {
+    let kind = LinkstrPostPreview.kind(for: post.url)
     Rectangle()
       .fill(LinkstrTheme.panelElevated)
       .overlay {
         if let image {
           Image(uiImage: image).resizable().scaledToFill()
         } else {
-          Image(systemName: placeholderIcon)
+          Image(systemName: kind?.thumbnailIcon ?? "link")
             .font(LinkstrTheme.font(.footnote, weight: .medium))
             .foregroundStyle(LinkstrTheme.textSecondary)
         }
@@ -107,7 +116,7 @@ struct LinkstrPostThumbnail: View {
       .frame(width: width, height: height)
       .clipShape(.rect(cornerRadius: cornerRadius))
       .overlay(alignment: .bottomTrailing) {
-        if image != nil, size == .listRow, placeholderIcon == "play.fill" {
+        if image != nil, size == .listRow, kind == .video || kind == .reel {
           Image(systemName: "play.fill")
             .font(.system(size: 8, weight: .semibold))
             .foregroundStyle(LinkstrTheme.textPrimary)

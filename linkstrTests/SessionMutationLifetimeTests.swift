@@ -11,17 +11,9 @@ final class SessionMutationLifetimeTests: AppSessionTestCase {
 
   func testRelayWaitStopsWithoutOverwritingErrorsAfterItsContextChanges() async throws {
     for replaceAccount in [false, true] {
-      var didCheck = false
-      let started = expectation(description: "relay wait checked the connection")
+      let relay = ReconnectingRelay()
       let (session, container) = try makeSession(
-        disableNostrStartup: false,
-        hasConnectedRelays: {
-          if !didCheck {
-            didCheck = true
-            started.fulfill()
-          }
-          return false
-        }
+        disableNostrStartup: false, hasConnectedRelays: relay.isConnected
       )
       try session.identityService.createNewIdentity()
       container.mainContext.insert(RelayEntity(url: "wss://relay.example.com"))
@@ -29,7 +21,7 @@ final class SessionMutationLifetimeTests: AppSessionTestCase {
       let waiting = Task {
         await session.awaitRelayReadyForSend(timeoutSeconds: 0.15, pollIntervalSeconds: 0.05)
       }
-      await fulfillment(of: [started], timeout: asyncExpectationTimeoutSeconds)
+      await fulfillment(of: [relay.waiting], timeout: asyncExpectationTimeoutSeconds)
       if replaceAccount {
         session.importNsec(try TestKeyMaterialFactory.makeKeypair().privateKey.nsec)
       } else {

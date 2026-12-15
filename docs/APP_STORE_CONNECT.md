@@ -2,11 +2,15 @@
 
 copy/paste-ready fields for app store connect.
 
-## what’s new in 1.6.9
+## what’s new in 1.6.10
 
 various bug fixes and improvements
 
 ## previous release copy
+
+### what’s new in 1.6.9
+
+various bug fixes and improvements
 
 ### what’s new in 1.6.8
 

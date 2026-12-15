@@ -75,7 +75,13 @@ Open **view options** in the toolbar to switch players when both are available. 
 
 The post overlay shows who shared the post and when. The collapsed caption shows their note first, otherwise the available description or title. Tap the caption row for the full description, note, original URL, and post actions. Tap the author row or chevron again to close details. In the top-right toolbar, choose **refresh post** to clear cached playback, retry the media with local extraction first, and refresh the preview. Tap **share link** next to the ellipsis to open the share sheet. **Save video** appears to the left of refresh when a downloadable video is available. The expanded-details menu contains author-only note editing and deletion. Long-press your own note to edit it. Regular link previews sit in the center of the available space, with or without a thumbnail. Expanding details moves the title or post text into the panel. The preview keeps the source and browser button. When the remaining area is too short, the card hides while its text remains in the details and the toolbar still offers **open in browser**; collapsing the panel restores the preview. Long cards and embedded posts scroll within their own area. Swipe on the viewer background to move between posts.
 
-Tap an existing emoji to add or remove your reaction. ❤️ and 👀 suggestions follow the actual reactions, without duplicating emoji that already have a count. When the row fills, swipe horizontally through the used emoji. Tap the smiley with a plus to open the emoji picker. Tap **who reacted** beside it to jump to the names and emoji. At larger accessibility text sizes, tap the people icon. Long lists, notes, and descriptions scroll inside the panel while the collapse and playback controls stay reachable. In the emoji picker, search and tap a result to react. The keyboard’s Search key hides the keyboard without clearing your results.
+In the viewer, tap an existing emoji to add or remove your reaction. ❤️ and 👀 suggestions follow the actual reactions, without duplicating emoji that already have a count. When the row fills, swipe horizontally through the used emoji. Tap the smiley with a plus to open the emoji picker. In the picker, search and tap a result to react. The keyboard’s Search key hides the keyboard without clearing your results.
+
+Touch and hold an emoji with a count in the viewer or at the top of the picker to see who used it. This also works in read-only sessions.
+
+For a long list, slide up a little and hold still. The names keep scrolling. Slide farther up to go faster. Move back down slowly to pause, then keep moving down to reverse. Lift your finger to hide the list without changing your reaction.
+
+To see everyone’s reactions, expand the caption or touch and hold a post in the post list and choose **view reactions**. Long lists, notes, and descriptions scroll inside the panel while the collapse and playback controls stay reachable.
 
 ### Share a link
 
@@ -127,7 +133,7 @@ Open **you**, tap **settings**, and expand **relays** to check whether you can p
 - You can add your own relay URLs.
 - Enabled relays can be toggled on or off.
 - Open the menu beside a relay to remove it.
-- Tap **restore default relays** and confirm to replace your list with the current defaults.
+- Tap **restore defaults** and confirm to replace your list with the current defaults.
 - In-app notices appear below the open screen or sheet’s header. Success notices clear automatically. Tap a relay connection alert to open relay settings.
 
 ---
@@ -346,7 +352,7 @@ Archived sessions do not send notifications.
 
 1. Confirm your internet connection works.
 2. Open **you**, tap **settings**, and check that at least one relay is enabled.
-3. If needed, use **restore default relays** in the relays section to go back to the current default relay set.
+3. If needed, use **restore defaults** in the relays section to go back to the current default relay set.
 4. Bring the app back to the foreground and leave it open for a few seconds. linkstr reconnects from a disconnected baseline after backgrounding, while retaining message deduplication for the same account. Brief interruptions such as opening Control Center do not restart the relay runtime.
 5. If it still does not recover, force-quit and reopen the app.
 

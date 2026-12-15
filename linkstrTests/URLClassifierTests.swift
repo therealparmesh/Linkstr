@@ -88,40 +88,29 @@ final class URLClassifierTests: XCTestCase {
     }
   }
 
-  func testTikTokQueryVideoIDUsesCanonicalEmbedURL() {
-    let sourceURL = "https://www.tiktok.com/?aweme_id=7596114833477537054"
-    let strategy = URLClassifier.mediaStrategy(for: sourceURL)
-
-    XCTAssertEqual(
-      SocialURLHeuristics.tikTokPostID(from: URL(string: sourceURL)!),
-      "7596114833477537054"
-    )
-    guard case .extractionPreferred(let embedURL) = strategy else {
-      return XCTFail("Expected extractionPreferred for TikTok query video IDs")
+  func testTikTokRedirectKeepsTheOnlyPostIDWithoutTrackingParameters() throws {
+    let id = "7596114833477537054"
+    let player = try XCTUnwrap(URL(string: "https://www.tiktok.com/player/v1/\(id)"))
+    for key in ["aweme_id", "item_id", "group_id", "video_id"] {
+      let redirect = try XCTUnwrap(URL(string: "https://m.tiktok.com/?utm_source=copy&\(key)=\(id)#video"))
+      let canonical = try XCTUnwrap(URLCanonicalizationService.canonicalTikTokPostURL(from: redirect))
+      XCTAssertEqual(canonical.absoluteString, "https://www.tiktok.com/?\(key)=\(id)")
+      XCTAssertEqual(SocialURLHeuristics.tikTokPostID(from: canonical), id)
+      XCTAssertEqual(URLClassifier.mediaStrategy(for: canonical), .extractionPreferred(embedURL: player))
+      XCTAssertEqual(URLCanonicalizationService.canonicalTikTokPostURL(from: canonical), canonical)
     }
-    XCTAssertEqual(embedURL.absoluteString, "https://www.tiktok.com/player/v1/7596114833477537054")
   }
 
-  func testTikTokResolvedURLBecomesStableCanonicalVideoURL() throws {
-    let resolvedURL = try XCTUnwrap(
-      URL(
-        string:
-          "https://m.tiktok.com/@acct/video/7596114833477537054"
-          + "?share_item_id=7596114833477537054&utm_source=copy#video"
-      )
-    )
-
-    XCTAssertEqual(
-      URLCanonicalizationService.canonicalTikTokPostURL(from: resolvedURL)?.absoluteString,
-      "https://www.tiktok.com/@acct/video/7596114833477537054"
-    )
-    XCTAssertNil(
-      URLCanonicalizationService.canonicalTikTokPostURL(
-        from: try XCTUnwrap(
-          URL(string: "https://tiktok.com.example.com/@acct/video/7596114833477537054")
-        )
-      )
-    )
+  func testTikTokRedirectPrefersVideoAndPhotoPathsOverQueryIDs() throws {
+    for path in ["@acct/video/7596114833477537054", "@acct/photo/7651971146413329671"] {
+      let redirect = try XCTUnwrap(URL(string: "https://m.tiktok.com/\(path)?item_id=123456789&utm_source=copy#post"))
+      let canonical = URLCanonicalizationService.canonicalTikTokPostURL(from: redirect)
+      XCTAssertEqual(canonical?.absoluteString, "https://www.tiktok.com/\(path)")
+    }
+    let lookalike = try XCTUnwrap(URL(string: "https://tiktok.com.example.com/@acct/video/7596114833477537054"))
+    XCTAssertNil(URLCanonicalizationService.canonicalTikTokPostURL(from: lookalike))
+    let profile = try XCTUnwrap(URL(string: "https://www.tiktok.com/@acct?utm_source=copy"))
+    XCTAssertNil(URLCanonicalizationService.canonicalTikTokPostURL(from: profile))
   }
 
   func testFacebookShareURLHeuristic() {
@@ -268,22 +257,6 @@ final class URLClassifierTests: XCTestCase {
 }
 
 extension URLClassifierTests {
-  func testTikTokResolvedPhotoURLBecomesStableCanonicalPostURL() throws {
-    let resolvedPhotoURL = try XCTUnwrap(
-      URL(
-        string:
-          "https://m.tiktok.com/@acct/photo/7651971146413329671"
-          + "?share_item_id=7651971146413329671&utm_source=copy"
-      )
-    )
-    XCTAssertEqual(
-      URLCanonicalizationService.canonicalTikTokPostURL(from: resolvedPhotoURL)?.absoluteString,
-      "https://www.tiktok.com/@acct/photo/7651971146413329671"
-    )
-  }
-}
-
-extension URLClassifierTests {
   func assertURLClassificationAndStrategy(
     _ expectation: MediaURLFixtures.StrategyExpectation
   ) {
@@ -295,10 +268,8 @@ extension URLClassifierTests {
 
     let strategy = URLClassifier.mediaStrategy(for: expectation.url)
     switch (expectation.strategyKind, strategy) {
-    case (.extractionPreferred, .extractionPreferred(let embedURL)):
-      assertEmbedExpectation(
-        expectation.embedExpectation, actualURL: embedURL, name: expectation.name)
-    case (.embedOnly, .embedOnly(let embedURL)):
+    case (.extractionPreferred, .extractionPreferred(let embedURL)),
+      (.embedOnly, .embedOnly(let embedURL)):
       assertEmbedExpectation(
         expectation.embedExpectation, actualURL: embedURL, name: expectation.name)
     case (.link, .link):
@@ -343,7 +314,9 @@ extension URLClassifierTests {
     XCTAssertNil(SocialURLHeuristics.instagramCanonicalURL(for: audio))
     for link in [
       audio.absoluteString, "https://www.facebook.com/some.page/videos/?ref=page",
-      "https://www.youtube.com/embed/videoseries?list="
+      "https://www.youtube.com/embed/videoseries?list=",
+      "https://www.youtube.com/embed?listType=playlist&list=",
+      "https://www.youtube.com/embed?listType=user_uploads&list=channel"
     ] {
       XCTAssertEqual(URLClassifier.mediaStrategy(for: link), .link, link)
       XCTAssertNil(LinkstrPostPreview.kind(for: link), link)
@@ -351,10 +324,31 @@ extension URLClassifierTests {
   }
 
   func testYouTubePlaylistEmbedPreservesListAndPrivacyHost() throws {
-    let url = "https://www.youtube-nocookie.com/embed/videoseries?list=PLabc_X-2&start=79"
-    let expected = "https://www.youtube-nocookie.com/embed/videoseries?playsinline=1&rel=0&list=PLabc_X-2&start=79"
-    XCTAssertEqual(URLClassifier.mediaStrategy(for: url), .embedOnly(embedURL: try XCTUnwrap(URL(string: expected))))
-    XCTAssertEqual(LinkstrPostPreview.source(for: url), "youtube playlist")
+    let base = "https://www.youtube-nocookie.com/embed"
+    let expected = try XCTUnwrap(URL(string: "\(base)/videoseries?playsinline=1&rel=0&list=PLabc_X-2&start=79"))
+    for path in ["/videoseries?list=PLabc_X-2&start=79", "?listType=playlist&list=PLabc_X-2#t=1m19s"] {
+      XCTAssertEqual(URLClassifier.mediaStrategy(for: base + path), .embedOnly(embedURL: expected))
+      XCTAssertEqual(LinkstrPostPreview.source(for: base + path), "youtube playlist")
+    }
+  }
+
+  func testYouTubeEmbedKeepsQueueAndClipBounds() throws {
+    let base = "https://www.youtube.com/embed/aqz-KE-bpKQ"
+    let queue = "dQw4w9WgXcQ,M7lc1UVf-VE"
+    let ordered = "aqz-KE-bpKQ,\(queue)"
+    let expected = try XCTUnwrap(URL(string: "\(base)?playsinline=1&rel=0&playlist=\(ordered)&start=30&end=60"))
+    for playlist in [queue, ordered] {
+      let source = "\(base)?start=30&end=60&playlist=\(playlist)&autoplay=1#t=50"
+      XCTAssertEqual(URLClassifier.mediaStrategy(for: source), .embedOnly(embedURL: expected))
+    }
+  }
+
+  func testYouTubeFragmentStartIgnoresInvalidEndTimes() throws {
+    let base = "https://youtu.be/aqz-KE-bpKQ"
+    let expected = try XCTUnwrap(URL(string: "https://www.youtube.com/embed/aqz-KE-bpKQ?playsinline=1&rel=0&start=90"))
+    for suffix in ["#t=90s", "?end=89#t=1m30s", "?end=invalid#t=90"] {
+      XCTAssertEqual(URLClassifier.mediaStrategy(for: base + suffix), .embedOnly(embedURL: expected))
+    }
   }
 
   func testDirectVideoPathsUseNativePlayback() {

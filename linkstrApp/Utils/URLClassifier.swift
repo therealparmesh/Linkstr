@@ -181,7 +181,8 @@ enum URLClassifier {
 
   private static func youtubeEmbedURL(for sourceURL: URL) -> URL? {
     guard let target = SocialURLHeuristics.youtubeTarget(from: sourceURL) else { return nil }
-    let queryItems = URLComponents(url: sourceURL, resolvingAgainstBaseURL: false)?.queryItems
+    let source = URLComponents(url: sourceURL, resolvingAgainstBaseURL: false)
+    let queryItems = source?.queryItems
 
     var embedQueryItems = [
       URLQueryItem(name: "playsinline", value: "1"),
@@ -191,16 +192,31 @@ enum URLClassifier {
     switch target {
     case .video(let videoID):
       id = videoID
+      if let queue = queryItems?.first(where: { $0.name == "playlist" })?.value,
+        queue.wholeMatch(of: /[A-Za-z0-9_-]+(?:,[A-Za-z0-9_-]+)*/) != nil
+      {
+        // YouTube's embedded player starts at the first queue entry, even with a video ID in the path.
+        let startsWithVideo = queue == videoID || queue.hasPrefix("\(videoID),")
+        let ordered = startsWithVideo ? queue : "\(videoID),\(queue)"
+        embedQueryItems.append(URLQueryItem(name: "playlist", value: ordered))
+      }
     case .playlist(let listID):
       id = "videoseries"
       embedQueryItems.append(URLQueryItem(name: "list", value: listID))
     }
-    let rawStartTime = queryItems?.first(where: {
+    let queryStart = queryItems?.first(where: {
       let name = $0.name.lowercased()
       return name == "start" || name == "t"
     })?.value
-    if let startSeconds = youtubeStartSeconds(from: rawStartTime) {
-      embedQueryItems.append(URLQueryItem(name: "start", value: String(startSeconds)))
+    let fragmentStart = source?.fragment?.split(separator: "&").first { $0.hasPrefix("t=") }
+    let start = youtubeStartSeconds(from: queryStart ?? fragmentStart.map { String($0.dropFirst(2)) })
+    if let start {
+      embedQueryItems.append(URLQueryItem(name: "start", value: String(start)))
+    }
+    if let value = queryItems?.first(where: { $0.name == "end" })?.value,
+      let end = Int(value), end > (start ?? 0)
+    {
+      embedQueryItems.append(URLQueryItem(name: "end", value: String(end)))
     }
 
     let embedHost =

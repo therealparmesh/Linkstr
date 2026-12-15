@@ -17,16 +17,17 @@ extension SocialURLHeuristics {
     let rawID: String?
     if hostMatches(host, domain: "youtu.be") {
       rawID = parts.first
+    } else if parts.first?.lowercased() == "embed", parts.count == 1 || parts[1] == "videoseries" {
+      let items = URLComponents(url: sourceURL, resolvingAgainstBaseURL: false)?.queryItems
+      let type = items?.first(where: { $0.name == "listType" })?.value
+      guard parts.count > 1 || type == nil || type == "playlist",
+        let list = items?.first(where: { $0.name == "list" })?.value,
+        !list.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+      else { return nil }
+      return .playlist(list)
     } else if let first = parts.first?.lowercased(),
       ["shorts", "embed", "live", "v"].contains(first), parts.count >= 2
     {
-      if first == "embed", parts[1] == "videoseries" {
-        let items = URLComponents(url: sourceURL, resolvingAgainstBaseURL: false)?.queryItems
-        guard let list = items?.first(where: { $0.name == "list" })?.value,
-          !list.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        else { return nil }
-        return .playlist(list)
-      }
       rawID = parts[1]
     } else if parts.first?.lowercased() == "watch" {
       rawID =
@@ -43,6 +44,10 @@ extension SocialURLHeuristics {
   }
 
   static func tikTokPostID(from sourceURL: URL) -> String? {
+    tikTokPostIDFromPath(sourceURL) ?? tikTokPostIDQueryItem(in: sourceURL)?.value
+  }
+
+  static func tikTokPostIDFromPath(_ sourceURL: URL) -> String? {
     let parts = sourceURL.pathComponents
       .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "/")) }
       .filter { !$0.isEmpty }
@@ -63,7 +68,7 @@ extension SocialURLHeuristics {
     {
       return id
     }
-    return tikTokPostIDFromQuery(sourceURL)
+    return nil
   }
 
   private static func normalizedTikTokPostID(_ rawValue: String) -> String? {
@@ -71,14 +76,14 @@ extension SocialURLHeuristics {
     return digits.count >= 8 ? digits : nil
   }
 
-  private static func tikTokPostIDFromQuery(_ url: URL) -> String? {
+  static func tikTokPostIDQueryItem(in url: URL) -> URLQueryItem? {
     guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
       let queryItems = components.queryItems
     else { return nil }
 
     for item in queryItems where tikTokPostIDQueryKeys.contains(item.name.lowercased()) {
       if let id = normalizedTikTokPostID(item.value ?? "") {
-        return id
+        return URLQueryItem(name: item.name.lowercased(), value: id)
       }
     }
     return nil

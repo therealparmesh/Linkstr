@@ -209,7 +209,6 @@ actor URLCanonicalizationService {
 
   static func canonicalTikTokPostURL(from resolvedURL: URL) -> URL? {
     guard SocialURLHeuristics.isTikTokHost(resolvedURL),
-      SocialURLHeuristics.tikTokPostID(from: resolvedURL) != nil,
       var components = URLComponents(url: resolvedURL, resolvingAgainstBaseURL: false)
     else {
       return nil
@@ -220,7 +219,13 @@ actor URLCanonicalizationService {
     components.port = nil
     components.user = nil
     components.password = nil
-    components.query = nil
+    if SocialURLHeuristics.tikTokPostIDFromPath(resolvedURL) != nil {
+      components.query = nil
+    } else if let item = SocialURLHeuristics.tikTokPostIDQueryItem(in: resolvedURL) {
+      components.queryItems = [item]
+    } else {
+      return nil
+    }
     components.fragment = nil
     return components.url
   }

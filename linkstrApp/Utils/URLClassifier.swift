@@ -282,8 +282,7 @@ extension URLClassifier {
     let minutes = Double(match.2.map(String.init) ?? "") ?? 0
     let trailingSeconds = Double(match.3.map(String.init) ?? "") ?? 0
     let seconds = hours * 3_600 + minutes * 60 + trailingSeconds
-    guard seconds.isFinite, seconds > 0, seconds <= Double(Int.max) else { return nil }
-    return Int(seconds)
+    return seconds > 0 ? Int(exactly: seconds) : nil
   }
 
   static func isDedicatedEmbedURL(_ url: URL) -> Bool {

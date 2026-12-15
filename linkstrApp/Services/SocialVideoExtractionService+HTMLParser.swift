@@ -127,10 +127,6 @@ enum SocialPostHTMLParser {
     if let twitterTitle = extractMetaContent(from: html, name: "twitter:title") {
       let cleaned =
         twitterTitle
-        .replacingOccurrences(of: " \u{2022} Instagram reel", with: "")
-        .replacingOccurrences(of: " \u{2022} Instagram photo", with: "")
-        .replacingOccurrences(of: " \u{2022} Instagram video", with: "")
-        .replacingOccurrences(of: " \u{2022} Instagram", with: "")
         .replacingOccurrences(of: " • Instagram reel", with: "")
         .replacingOccurrences(of: " • Instagram photo", with: "")
         .replacingOccurrences(of: " • Instagram video", with: "")

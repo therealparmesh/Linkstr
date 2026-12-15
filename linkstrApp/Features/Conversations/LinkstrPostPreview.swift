@@ -52,7 +52,7 @@ enum LinkstrPostPreview {
       provider == .generic
       ? (host.hasPrefix("www.") ? String(host.dropFirst(4)) : host)
       : (provider == .twitter ? "x" : provider.rawValue)
-    return kind(for: url).map { "\(name) \($0.rawValue)" } ?? name
+    return kind(for: url, provider: provider).map { "\(name) \($0.rawValue)" } ?? name
   }
 
   enum Kind: String {
@@ -73,22 +73,36 @@ enum LinkstrPostPreview {
   }
 
   static func kind(for urlString: String?) -> Kind? {
-    webURL(for: urlString).flatMap(kind(for:))
+    guard let url = webURL(for: urlString) else { return nil }
+    return kind(for: url, provider: URLClassifier.classify(url))
   }
 
-  private static func kind(for url: URL) -> Kind? {
-    if SocialURLHeuristics.isInstagramReelURL(url) || SocialURLHeuristics.isFacebookReelURL(url) {
-      return .reel
+  private static func kind(for url: URL, provider: LinkType) -> Kind? {
+    switch provider {
+    case .tiktok: return tikTokKind(for: url)
+    case .instagram: return instagramKind(for: url)
+    case .facebook:
+      if SocialURLHeuristics.isFacebookReelURL(url) { return .reel }
+      return SocialURLHeuristics.isFacebookVideoURL(url) ? .video : nil
+    case .youtube: return SocialURLHeuristics.isYouTubeVideoURL(url) ? .video : nil
+    case .rumble: return SocialURLHeuristics.isRumbleVideoURL(url) ? .video : nil
+    case .twitter: return SocialURLHeuristics.isTwitterStatusURL(url) ? .post : nil
+    case .telegram: return .post
+    case .generic: return URLClassifier.isDirectVideoURL(url) ? .video : nil
     }
-    if URLClassifier.isDirectVideoURL(url) || SocialURLHeuristics.isYouTubeVideoURL(url)
-      || SocialURLHeuristics.isRumbleVideoURL(url)
-      || SocialURLHeuristics.isTikTokVideoURL(url) || SocialURLHeuristics.isFacebookVideoURL(url)
-    {
-      return .video
-    }
+  }
+
+  private static func instagramKind(for url: URL) -> Kind? {
+    if SocialURLHeuristics.isInstagramReelURL(url) { return .reel }
+    guard SocialURLHeuristics.isInstagramVideoPostURL(url) else { return nil }
+    // A /p/ link can be a photo, carousel, or video.
+    return SocialURLHeuristics.normalizedPathComponents(for: url).first == "tv" ? .video : .post
+  }
+
+  private static func tikTokKind(for url: URL) -> Kind? {
     if SocialURLHeuristics.isTikTokPhotoURL(url) { return .photoPost }
-    if SocialURLHeuristics.isTwitterStatusURL(url) || TelegramPost.id(for: url) != nil { return .post }
-    return nil
+    if SocialURLHeuristics.isTikTokShortURL(url) { return .post }
+    return SocialURLHeuristics.isTikTokVideoURL(url) ? .video : nil
   }
 }
 

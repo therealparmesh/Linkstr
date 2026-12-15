@@ -113,13 +113,6 @@ final class AppSessionPresentationTests: XCTestCase {
     XCTAssertEqual(LinkstrPostPreview.displayTitle("Example Domain", for: "https://example.org"), "Example Domain")
   }
 
-  func testPreviewSourceOnlyLabelsSupportedWebLinks() {
-    XCTAssertNil(LinkstrPostPreview.source(for: "ftp://example.org/legacy"))
-    XCTAssertNil(LinkstrPostPreview.kind(for: "ftp://x.com/jack/status/20"))
-    XCTAssertEqual(LinkstrPostPreview.source(for: "example.org/article"), "example.org")
-    XCTAssertEqual(LinkstrPostPreview.source(for: "https://x.com/jack/status/20"), "x post")
-  }
-
   @MainActor
   func testThemedQRCodePreservesItsPayload() throws {
     let payload = "npub1example"

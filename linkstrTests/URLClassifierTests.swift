@@ -15,6 +15,11 @@ final class URLClassifierTests: XCTestCase {
     }
   }
 
+  func testYouTubeStartTimeOutsideTheIntegerRangeIsIgnored() {
+    let strategy = URLClassifier.mediaStrategy(for: "https://youtu.be/aqz-KE-bpKQ?t=9223372036854775808s")
+    XCTAssertEqual(strategy, URLClassifier.mediaStrategy(for: "https://youtu.be/aqz-KE-bpKQ"))
+  }
+
   func testClassifyRejectsLookalikeDomains() {
     XCTAssertEqual(URLClassifier.classify("https://notfacebook.com/reel/123456"), .generic)
     XCTAssertEqual(
@@ -337,5 +342,36 @@ extension URLClassifierTests {
     }
     XCTAssertEqual(URLClassifier.mediaStrategy(for: "https://example.com/post?file=clip.mp4"), .link)
     XCTAssertEqual(URLClassifier.mediaStrategy(for: "http://example.com/clip.mp4"), .link)
+  }
+}
+
+final class PreviewSourceTests: XCTestCase {
+  func testPreviewSourceOnlyLabelsSupportedWebLinks() {
+    XCTAssertNil(LinkstrPostPreview.source(for: "ftp://example.org/legacy"))
+    XCTAssertNil(LinkstrPostPreview.kind(for: "ftp://x.com/jack/status/20"))
+    XCTAssertEqual(LinkstrPostPreview.source(for: "example.org/article"), "example.org")
+    XCTAssertEqual(LinkstrPostPreview.source(for: "https://x.com/jack/status/20"), "x post")
+  }
+
+  func testPreviewLabelsUseTheProviderAndKnownMediaType() {
+    let cases = [
+      ("example.org/r/recipes", "example.org"),
+      ("example.org/article?v=3", "example.org"),
+      ("example.org/photo/123456789", "example.org"),
+      ("example.org/movie.mp4", "example.org video"),
+      ("vm.tiktok.com/ZMfooBar/", "tiktok post"),
+      ("www.tiktok.com/t/ZTk1EeG6M/", "tiktok post"),
+      ("www.tiktok.com/@acct/video/7596114833477537054", "tiktok video"),
+      ("www.tiktok.com/@acct/photo/7651971146413329671", "tiktok photo post"),
+      ("www.tiktok.com/@acct", "tiktok"),
+      ("www.instagram.com/p/C7x5mYfP0R1/", "instagram post"),
+      ("www.instagram.com/tv/C7x5mYfP0R1/", "instagram video"),
+      ("www.instagram.com/reel/C7x5mYfP0R1/", "instagram reel"),
+      ("www.facebook.com/share/r/213286701716863/", "facebook reel"),
+      ("www.facebook.com/watch/?v=10153231379946729", "facebook video")
+    ]
+    for (address, label) in cases {
+      XCTAssertEqual(LinkstrPostPreview.source(for: "https://" + address), label, address)
+    }
   }
 }

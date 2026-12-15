@@ -336,6 +336,27 @@ extension URLClassifierTests {
 }
 
 extension URLClassifierTests {
+  func testCollectionPagesStayLinksWithoutIndividualPostIDs() throws {
+    let audio = try XCTUnwrap(URL(string: "https://www.instagram.com/reels/audio/123456789/"))
+    XCTAssertNil(SocialURLHeuristics.instagramPostID(from: audio))
+    XCTAssertNil(SocialURLHeuristics.instagramPostID(fromCandidateURL: audio))
+    XCTAssertNil(SocialURLHeuristics.instagramCanonicalURL(for: audio))
+    for link in [
+      audio.absoluteString, "https://www.facebook.com/some.page/videos/?ref=page",
+      "https://www.youtube.com/embed/videoseries?list="
+    ] {
+      XCTAssertEqual(URLClassifier.mediaStrategy(for: link), .link, link)
+      XCTAssertNil(LinkstrPostPreview.kind(for: link), link)
+    }
+  }
+
+  func testYouTubePlaylistEmbedPreservesListAndPrivacyHost() throws {
+    let url = "https://www.youtube-nocookie.com/embed/videoseries?list=PLabc_X-2&start=79"
+    let expected = "https://www.youtube-nocookie.com/embed/videoseries?playsinline=1&rel=0&list=PLabc_X-2&start=79"
+    XCTAssertEqual(URLClassifier.mediaStrategy(for: url), .embedOnly(embedURL: try XCTUnwrap(URL(string: expected))))
+    XCTAssertEqual(LinkstrPostPreview.source(for: url), "youtube playlist")
+  }
+
   func testDirectVideoPathsUseNativePlayback() {
     for path in ["clip.mp4?token=example", "clip.MOV", "clip.m4v"] {
       XCTAssertEqual(URLClassifier.mediaStrategy(for: "https://example.com/\(path)"), .directVideo)

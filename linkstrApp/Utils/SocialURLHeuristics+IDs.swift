@@ -1,7 +1,12 @@
 import Foundation
 
 extension SocialURLHeuristics {
-  static func youtubeVideoID(from sourceURL: URL) -> String? {
+  enum YouTubeTarget {
+    case video(String)
+    case playlist(String)
+  }
+
+  static func youtubeTarget(from sourceURL: URL) -> YouTubeTarget? {
     guard isYouTubeHost(sourceURL) else { return nil }
 
     let parts = sourceURL.pathComponents
@@ -15,6 +20,13 @@ extension SocialURLHeuristics {
     } else if let first = parts.first?.lowercased(),
       ["shorts", "embed", "live", "v"].contains(first), parts.count >= 2
     {
+      if first == "embed", parts[1] == "videoseries" {
+        let items = URLComponents(url: sourceURL, resolvingAgainstBaseURL: false)?.queryItems
+        guard let list = items?.first(where: { $0.name == "list" })?.value,
+          !list.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else { return nil }
+        return .playlist(list)
+      }
       rawID = parts[1]
     } else if parts.first?.lowercased() == "watch" {
       rawID =
@@ -27,7 +39,7 @@ extension SocialURLHeuristics {
     guard let id = rawID?.trimmingCharacters(in: .whitespacesAndNewlines), !id.isEmpty else {
       return nil
     }
-    return id
+    return .video(id)
   }
 
   static func tikTokPostID(from sourceURL: URL) -> String? {
@@ -89,15 +101,7 @@ extension SocialURLHeuristics {
   }
 
   static func instagramPostID(from sourceURL: URL) -> String? {
-    if let token = pathToken(
-      in: sourceURL,
-      markers: ["reel", "reels", "p", "tv"],
-      minLength: 5,
-      allowDigitsOnly: false,
-      preservesCase: true
-    ) {
-      return token
-    }
+    if let post = instagramPostPath(for: sourceURL) { return post.shortcode }
 
     guard let components = URLComponents(url: sourceURL, resolvingAgainstBaseURL: false),
       let queryItems = components.queryItems
@@ -105,12 +109,7 @@ extension SocialURLHeuristics {
 
     for key in ["shortcode", "media_id"] {
       if let value = queryItems.first(where: { $0.name.lowercased() == key })?.value,
-        let token = normalizedToken(
-          value,
-          minLength: 5,
-          allowDigitsOnly: false,
-          preservesCase: true
-        )
+        let token = normalizedToken(value, minLength: 5, allowDigitsOnly: false)
       {
         return token
       }
@@ -120,55 +119,33 @@ extension SocialURLHeuristics {
   }
 
   static func instagramPostID(fromCandidateURL url: URL) -> String? {
-    if let token = pathToken(
-      in: url,
-      markers: ["reel", "reels", "p", "tv"],
-      minLength: 5,
-      allowDigitsOnly: false,
-      preservesCase: true
-    ) {
-      return token
-    }
+    if let postID = instagramPostID(from: url) { return postID }
 
-    if let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-      let queryItems = components.queryItems
+    let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+    if let key = items?.first(where: { $0.name.lowercased() == "ig_cache_key" })?.value,
+      let token = tokenFromRegex(igCacheKeyPattern, in: key)
     {
-      for key in ["shortcode", "media_id", "ig_cache_key", "item_id"] {
-        guard let raw = queryItems.first(where: { $0.name.lowercased() == key })?.value else {
-          continue
-        }
-
-        if key == "ig_cache_key" {
-          if let token = tokenFromRegex(igCacheKeyPattern, in: raw) {
-            return token
-          }
-          continue
-        }
-
-        if let token = normalizedToken(
-          raw,
-          minLength: 5,
-          allowDigitsOnly: false,
-          preservesCase: true
-        ) {
-          return token
-        }
-      }
+      return token
     }
-
-    if let token = tokenFromRegex(
-      instagramPostPattern,
-      in: url.absoluteString
-    ) {
+    if let value = items?.first(where: { $0.name.lowercased() == "item_id" })?.value,
+      let token = normalizedToken(value, minLength: 5, allowDigitsOnly: false)
+    {
       return token
     }
 
-    return nil
+    // A nested permalink can identify a candidate, but /reels/audio/ is a collection.
+    guard let token = tokenFromRegex(instagramPostPattern, in: url.absoluteString),
+      token.lowercased() != "audio"
+    else { return nil }
+    return token
   }
 
   static func instagramCanonicalURL(for sourceURL: URL) -> URL? {
-    guard isInstagramHost(sourceURL) else { return nil }
+    guard isInstagramHost(sourceURL), let post = instagramPostPath(for: sourceURL) else { return nil }
+    return URL(string: "https://www.instagram.com/\(post.marker)/\(post.shortcode)/")
+  }
 
+  static func instagramPostPath(for sourceURL: URL) -> (marker: String, shortcode: String)? {
     let rawParts = sourceURL.pathComponents
       .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "/")) }
       .filter { !$0.isEmpty }
@@ -178,12 +155,12 @@ extension SocialURLHeuristics {
       guard ["reel", "reels", "p", "tv"].contains(lower), index + 1 < rawParts.count else {
         continue
       }
-      let shortcode = rawParts[index + 1]
-        .trimmingCharacters(in: .whitespacesAndNewlines)
-        .trimmingCharacters(in: CharacterSet(charactersIn: "/?&=#"))
-      guard shortcode.count >= 5 else { continue }
+      guard let shortcode = normalizedToken(rawParts[index + 1], minLength: 5, allowDigitsOnly: false) else {
+        continue
+      }
       let marker = (lower == "reels") ? "reel" : lower
-      return URL(string: "https://www.instagram.com/\(marker)/\(shortcode)/")
+      if marker == "reel", shortcode.lowercased() == "audio" { return nil }
+      return (marker, shortcode)
     }
 
     return nil

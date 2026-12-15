@@ -93,24 +93,6 @@ enum SocialURLHeuristics {
     return tikTokPostID(from: url) != nil
   }
 
-  static func isInstagramReelURL(_ url: URL) -> Bool {
-    pathToken(
-      in: url,
-      markers: ["reel", "reels"],
-      minLength: 5,
-      allowDigitsOnly: false
-    ) != nil
-  }
-
-  static func isInstagramVideoPostURL(_ url: URL) -> Bool {
-    pathToken(
-      in: url,
-      markers: ["p", "tv"],
-      minLength: 5,
-      allowDigitsOnly: false
-    ) != nil
-  }
-
   static func isFacebookReelURL(_ url: URL) -> Bool {
     if pathToken(
       in: url,
@@ -131,7 +113,8 @@ enum SocialURLHeuristics {
     }
 
     let parts = normalizedPathComponents(for: url)
-    if parts.contains("videos") {
+    // A trailing /videos/ opens a collection. Individual videos can have opaque IDs.
+    if parts.dropLast().contains("videos") {
       return true
     }
     if hasPathSequence(parts, first: "share", second: "v") {
@@ -153,10 +136,6 @@ enum SocialURLHeuristics {
 
   static func isTwitterStatusURL(_ url: URL) -> Bool {
     twitterStatusID(from: url) != nil
-  }
-
-  static func isYouTubeVideoURL(_ url: URL) -> Bool {
-    youtubeVideoID(from: url) != nil
   }
 
   static func isRumbleVideoURL(_ url: URL) -> Bool {
@@ -225,8 +204,7 @@ enum SocialURLHeuristics {
     in url: URL,
     markers: [String],
     minLength: Int,
-    allowDigitsOnly: Bool,
-    preservesCase: Bool = false
+    allowDigitsOnly: Bool
   ) -> String? {
     let parts = url.pathComponents
       .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "/")) }
@@ -237,8 +215,7 @@ enum SocialURLHeuristics {
       if let token = normalizedToken(
         parts[index + 1],
         minLength: minLength,
-        allowDigitsOnly: allowDigitsOnly,
-        preservesCase: preservesCase
+        allowDigitsOnly: allowDigitsOnly
       ) {
         return token
       }
@@ -250,19 +227,17 @@ enum SocialURLHeuristics {
   static func normalizedToken(
     _ raw: String,
     minLength: Int,
-    allowDigitsOnly: Bool,
-    preservesCase: Bool = false
+    allowDigitsOnly: Bool
   ) -> String? {
     let trimmed =
       raw
       .trimmingCharacters(in: .whitespacesAndNewlines)
       .trimmingCharacters(in: CharacterSet(charactersIn: "/?&=#"))
-    let cleaned = preservesCase ? trimmed : trimmed.lowercased()
-    guard cleaned.count >= minLength else { return nil }
-    if allowDigitsOnly, !cleaned.allSatisfy(\.isNumber) {
+    guard trimmed.count >= minLength else { return nil }
+    if allowDigitsOnly, !trimmed.allSatisfy(\.isNumber) {
       return nil
     }
-    return cleaned
+    return trimmed
   }
 
   static func tokenFromRegex(_ regex: NSRegularExpression, in value: String) -> String? {

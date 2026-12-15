@@ -59,6 +59,14 @@ extension MediaURLFixtures {
       allowsLocalPlayback: true
     ),
     StrategyExpectation(
+      name: "facebook video with a nonnumeric identifier",
+      url: "https://www.facebook.com/some.page/videos/pfbidAbcd123XYZ/",
+      linkType: .facebook,
+      strategyKind: .extractionPreferred,
+      embedExpectation: .prefix("https://www.facebook.com/plugins/post.php?href="),
+      allowsLocalPlayback: true
+    ),
+    StrategyExpectation(
       name: "facebook shared video",
       url: "https://www.facebook.com/share/v/10153231379946729/",
       linkType: .facebook,

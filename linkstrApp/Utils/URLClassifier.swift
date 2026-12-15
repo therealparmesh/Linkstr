@@ -45,16 +45,14 @@ enum URLClassifier {
     switch linkType {
     case .tiktok:
       return tiktokMediaStrategy(for: url, linkType: linkType)
-    case .instagram:
-      return instagramMediaStrategy(for: url, linkType: linkType)
     case .facebook:
       return facebookMediaStrategy(for: url, linkType: linkType)
-    case .telegram, .twitter:
+    case .instagram, .telegram, .twitter:
       guard let embed = embedURL(for: url, linkType: linkType) else { return .link }
       return .extractionPreferred(embedURL: embed)
     case .youtube:
-      guard SocialURLHeuristics.isYouTubeVideoURL(url) else { return .link }
-      return .embedOnly(embedURL: embedURL(for: url, linkType: linkType) ?? url)
+      guard let embedURL = embedURL(for: url, linkType: linkType) else { return .link }
+      return .embedOnly(embedURL: embedURL)
     case .rumble:
       guard SocialURLHeuristics.isRumbleVideoURL(url) else { return .link }
       return .embedOnly(embedURL: embedURL(for: url, linkType: linkType) ?? url)
@@ -73,14 +71,6 @@ enum URLClassifier {
     if SocialURLHeuristics.isTikTokPhotoURL(url) {
       return .embedOnly(embedURL: embedURL(for: url, linkType: linkType) ?? url)
     }
-    return .extractionPreferred(embedURL: embedURL(for: url, linkType: linkType) ?? url)
-  }
-
-  private static func instagramMediaStrategy(for url: URL, linkType: LinkType) -> MediaStrategy {
-    guard
-      SocialURLHeuristics.isInstagramReelURL(url)
-        || SocialURLHeuristics.isInstagramVideoPostURL(url)
-    else { return .link }
     return .extractionPreferred(embedURL: embedURL(for: url, linkType: linkType) ?? url)
   }
 
@@ -112,7 +102,8 @@ enum URLClassifier {
     case .tiktok:
       return prefersExtraction || SocialURLHeuristics.isTikTokPostURL(sourceURL) ? portrait : landscape
     case .instagram:
-      return prefersExtraction || SocialURLHeuristics.isInstagramReelURL(sourceURL) ? portrait : landscape
+      return prefersExtraction || SocialURLHeuristics.instagramPostPath(for: sourceURL)?.marker == "reel"
+        ? portrait : landscape
     case .youtube:
       let isShort = SocialURLHeuristics.normalizedPathComponents(for: sourceURL).first == "shorts"
       return !prefersExtraction && isShort ? portrait : landscape
@@ -154,9 +145,7 @@ enum URLClassifier {
   }
 
   private static func instagramEmbedURL(for sourceURL: URL) -> URL? {
-    guard let canonicalURL = SocialURLHeuristics.instagramCanonicalURL(for: sourceURL) else {
-      return sourceURL
-    }
+    guard let canonicalURL = SocialURLHeuristics.instagramCanonicalURL(for: sourceURL) else { return nil }
     var components = URLComponents(url: canonicalURL, resolvingAgainstBaseURL: false)
     components?.queryItems = [URLQueryItem(name: "l", value: "1")]
     return components?.url ?? canonicalURL
@@ -191,17 +180,21 @@ enum URLClassifier {
   }
 
   private static func youtubeEmbedURL(for sourceURL: URL) -> URL? {
-    guard let host = sourceURL.host?.lowercased() else { return sourceURL }
-
+    guard let target = SocialURLHeuristics.youtubeTarget(from: sourceURL) else { return nil }
     let queryItems = URLComponents(url: sourceURL, resolvingAgainstBaseURL: false)?.queryItems
-    guard let id = SocialURLHeuristics.youtubeVideoID(from: sourceURL) else {
-      return sourceURL
-    }
 
     var embedQueryItems = [
       URLQueryItem(name: "playsinline", value: "1"),
       URLQueryItem(name: "rel", value: "0")
     ]
+    let id: String
+    switch target {
+    case .video(let videoID):
+      id = videoID
+    case .playlist(let listID):
+      id = "videoseries"
+      embedQueryItems.append(URLQueryItem(name: "list", value: listID))
+    }
     let rawStartTime = queryItems?.first(where: {
       let name = $0.name.lowercased()
       return name == "start" || name == "t"
@@ -211,7 +204,7 @@ enum URLClassifier {
     }
 
     let embedHost =
-      SocialURLHeuristics.hostMatches(host, domain: "youtube-nocookie.com")
+      SocialURLHeuristics.hostMatches(sourceURL, domain: "youtube-nocookie.com")
       ? "www.youtube-nocookie.com"
       : "www.youtube.com"
     var components = URLComponents(string: "https://\(embedHost)/embed/\(id)")

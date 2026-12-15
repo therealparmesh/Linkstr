@@ -56,12 +56,12 @@ enum LinkstrPostPreview {
   }
 
   enum Kind: String {
-    case video, reel, post
+    case video, playlist, reel, post
     case photoPost = "photo post"
 
     var thumbnailIcon: String? {
       switch self {
-      case .video, .reel: "play.fill"
+      case .video, .playlist, .reel: "play.fill"
       case .photoPost: "photo"
       case .post: nil
       }
@@ -84,7 +84,7 @@ enum LinkstrPostPreview {
     case .facebook:
       if SocialURLHeuristics.isFacebookReelURL(url) { return .reel }
       return SocialURLHeuristics.isFacebookVideoURL(url) ? .video : nil
-    case .youtube: return SocialURLHeuristics.isYouTubeVideoURL(url) ? .video : nil
+    case .youtube: return youtubeKind(for: url)
     case .rumble: return SocialURLHeuristics.isRumbleVideoURL(url) ? .video : nil
     case .twitter: return SocialURLHeuristics.isTwitterStatusURL(url) ? .post : nil
     case .telegram: return .post
@@ -92,11 +92,21 @@ enum LinkstrPostPreview {
     }
   }
 
+  private static func youtubeKind(for url: URL) -> Kind? {
+    switch SocialURLHeuristics.youtubeTarget(from: url) {
+    case .video: .video
+    case .playlist: .playlist
+    case nil: nil
+    }
+  }
+
   private static func instagramKind(for url: URL) -> Kind? {
-    if SocialURLHeuristics.isInstagramReelURL(url) { return .reel }
-    guard SocialURLHeuristics.isInstagramVideoPostURL(url) else { return nil }
-    // A /p/ link can be a photo, carousel, or video.
-    return SocialURLHeuristics.normalizedPathComponents(for: url).first == "tv" ? .video : .post
+    switch SocialURLHeuristics.instagramPostPath(for: url)?.marker {
+    case "reel": .reel
+    case "tv": .video
+    case "p": .post
+    default: nil
+    }
   }
 
   private static func tikTokKind(for url: URL) -> Kind? {
@@ -130,7 +140,7 @@ struct LinkstrPostThumbnail: View {
       .frame(width: width, height: height)
       .clipShape(.rect(cornerRadius: cornerRadius))
       .overlay(alignment: .bottomTrailing) {
-        if image != nil, size == .listRow, kind == .video || kind == .reel {
+        if image != nil, size == .listRow, kind == .video || kind == .playlist || kind == .reel {
           Image(systemName: "play.fill")
             .font(.system(size: 8, weight: .semibold))
             .foregroundStyle(LinkstrTheme.textPrimary)

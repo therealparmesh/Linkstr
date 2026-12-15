@@ -87,7 +87,7 @@ actor URLMetadataService {
   }
 
   func fetchYouTubeVideoTitle(for url: URL) async -> String? {
-    guard SocialURLHeuristics.isYouTubeHost(url), let id = SocialURLHeuristics.youtubeVideoID(from: url) else {
+    guard case .video(let id) = SocialURLHeuristics.youtubeTarget(from: url) else {
       return nil
     }
     var endpoint = URLComponents(string: "https://www.youtube.com/oembed")

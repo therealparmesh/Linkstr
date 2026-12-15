@@ -12,9 +12,7 @@ extension SocialVideoExtractionService {
     budget: MediaDiscoveryBudget
   ) async -> ExtractionState? {
     guard SocialURLHeuristics.isInstagramHost(sourceURL),
-      SocialURLHeuristics.isInstagramReelURL(sourceURL)
-        || SocialURLHeuristics.isInstagramVideoPostURL(sourceURL),
-      let postID = SocialURLHeuristics.instagramPostID(from: sourceURL)
+      let postID = SocialURLHeuristics.instagramPostPath(for: sourceURL)?.shortcode
     else {
       return nil
     }

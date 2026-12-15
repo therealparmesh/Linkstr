@@ -11,6 +11,7 @@ struct EditPostNoteSheet: View {
   let post: SessionMessageEntity
   @State private var draft: String
   @State private var isSaving = false
+  @State private var reviewNewerNote = false
   @FocusState private var focusedField: Field?
   @State private var feedback = LinkstrSheetMutationFeedback()
 
@@ -32,7 +33,9 @@ struct EditPostNoteSheet: View {
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: LinkstrTheme.sectionStackSpacing) {
-          LinkstrInsetSection(title: "note", footer: noteFooter) {
+          LinkstrInsetSection(
+            title: "note", accessory: LinkstrPostPreview.webURL(for: post.url)?.host, footer: noteFooter
+          ) {
             LinkstrNoteEditor(note: $draft, isDisabled: isSaving, focusedField: $focusedField, field: .note)
             if !draft.isEmpty {
               Button {
@@ -51,7 +54,7 @@ struct EditPostNoteSheet: View {
       .background(LinkstrBackgroundView())
       .linkstrBarChrome()
       .navigationBarTitleDisplayMode(.inline)
-      .linkstrSheetHeader(title: originalNote == nil ? "add a note" : "edit note") {
+      .linkstrSheetHeader(title: isRemovingNote ? "remove note" : originalNote == nil ? "add a note" : "edit note") {
         LinkstrHeaderButton(title: "cancel", icon: "xmark") { dismiss() }
           .disabled(isSaving)
       } actions: {
@@ -73,6 +76,19 @@ struct EditPostNoteSheet: View {
       .modifier(LinkstrFocusedFieldScrolling(focusedField: focusedField))
       .interactiveDismissDisabled(isSaving)
       .onChange(of: draft) { _, _ in feedback.clear() }
+      .onChange(of: originalNote) { previous, current in
+        if normalizedDraft == previous {
+          draft = current ?? ""
+        } else if normalizedDraft != current {
+          reviewNewerNote = true
+        }
+      }
+      .alert("note changed on another device", isPresented: $reviewNewerNote) {
+        Button("use updated note") { draft = originalNote ?? "" }
+        Button("keep my draft", role: .cancel) {}
+      } message: {
+        Text(originalNote ?? "the note was removed.")
+      }
     }
   }
 
@@ -86,12 +102,13 @@ struct EditPostNoteSheet: View {
   private func save() {
     guard canSave else { return }
     let note = normalizedDraft
+    let revision = post.noteEditEventID
     isSaving = true
     focusedField = nil
     feedback.clear()
     Task { @MainActor in
       let result = await session.performFormMutation {
-        await session.editPostNoteAwaitingRelay(note, on: post)
+        await session.editPostNoteAwaitingRelay(note, on: post, basedOn: revision)
       }
       isSaving = false
       if result.didSucceed {

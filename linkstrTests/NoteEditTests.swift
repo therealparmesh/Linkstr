@@ -20,21 +20,16 @@ final class NoteEditTests: AppSessionTestCase {
         return SentPayloadReceipt(rumorEventID: "delayed-edit", publishedEventIDs: [])
       }
     )
-    try session.identityService.createNewIdentity()
-    let owner = try XCTUnwrap(session.identityService.pubkeyHex)
-    _ = try insertSessionFixture(
-      in: container.mainContext, ownerPubkey: owner, createdByPubkey: owner, memberPubkeys: [owner]
-    )
-    let post = try makePost(owner: owner, author: owner, timestamp: .now.addingTimeInterval(-10))
-    container.mainContext.insert(post)
-    try container.mainContext.save()
+    let post = try insertOwnPost(session, in: container.mainContext)
 
-    let publication = Task { await session.editPostNoteAwaitingRelay("delayed draft", on: post) }
+    let publication = Task {
+      await session.editPostNoteAwaitingRelay("delayed draft", on: post, basedOn: post.noteEditEventID)
+    }
     await fulfillment(of: [started], timeout: asyncExpectationTimeoutSeconds)
     let newerTimestamp = try XCTUnwrap(sentTimestamp) + 1
     session.persistIncoming(
       message(
-        id: "newer-edit", author: owner, kind: .noteEdit, note: "newer revision", at: newerTimestamp
+        id: "newer-edit", author: post.ownerPubkey, kind: .noteEdit, note: "newer revision", at: newerTimestamp
       ))
     XCTAssertEqual(post.note, "newer revision")
     release?.resume()
@@ -63,15 +58,10 @@ final class NoteEditTests: AppSessionTestCase {
             return SentPayloadReceipt(rumorEventID: "late-edit", publishedEventIDs: [])
           }
         )
-        try session.identityService.createNewIdentity()
-        let owner = try XCTUnwrap(session.identityService.pubkeyHex)
-        _ = try insertSessionFixture(
-          in: container.mainContext, ownerPubkey: owner, createdByPubkey: owner, memberPubkeys: [owner]
-        )
-        let post = try makePost(owner: owner, author: owner, timestamp: .now.addingTimeInterval(-10))
-        container.mainContext.insert(post)
-        try container.mainContext.save()
-        let publication = Task { await session.editPostNoteAwaitingRelay("late edit", on: post) }
+        let post = try insertOwnPost(session, in: container.mainContext)
+        let publication = Task {
+          await session.editPostNoteAwaitingRelay("late edit", on: post, basedOn: post.noteEditEventID)
+        }
         await fulfillment(of: [started], timeout: asyncExpectationTimeoutSeconds)
         switch transition {
         case "account": session.importNsec(try TestKeyMaterialFactory.makeKeypair().privateKey.nsec)
@@ -129,13 +119,13 @@ final class NoteEditTests: AppSessionTestCase {
     context.insert(post)
     try context.save()
 
-    let didReject = await session.editPostNoteAwaitingRelay("edited", on: post)
+    let didReject = await session.editPostNoteAwaitingRelay("edited", on: post, basedOn: post.noteEditEventID)
     XCTAssertFalse(didReject)
     XCTAssertEqual(post.note, "original")
     XCTAssertNil(post.noteEditedAt)
 
     reject = false
-    let didEdit = await session.editPostNoteAwaitingRelay("  edited  ", on: post)
+    let didEdit = await session.editPostNoteAwaitingRelay("  edited  ", on: post, basedOn: post.noteEditEventID)
     XCTAssertTrue(didEdit)
     let delivery = try XCTUnwrap(deliveries.last)
     XCTAssertEqual(delivery.0.kind, .noteEdit)
@@ -178,6 +168,46 @@ final class NoteEditTests: AppSessionTestCase {
     XCTAssertNil(post.note)
     XCTAssertEqual(post.noteEditEventID, "edit-c")
     XCTAssertEqual(post.rootID, "post")
+  }
+
+  func testRemoteRevisionDuringRelayWaitPreventsStaleNoteRemoval() async throws {
+    let relay = ReconnectingRelay()
+    var published = false
+    let (session, container) = try makeSession(
+      disableNostrStartup: false,
+      hasConnectedRelays: relay.isConnected,
+      sendPayload: { _, _ in
+        published = true
+        return SentPayloadReceipt(rumorEventID: "stale-removal", publishedEventIDs: [])
+      }
+    )
+    container.mainContext.insert(RelayEntity(url: "wss://relay.example.invalid"))
+    let post = try insertOwnPost(session, in: container.mainContext)
+
+    let removal = Task {
+      await session.editPostNoteAwaitingRelay(
+        nil, on: post, basedOn: post.noteEditEventID, timeoutSeconds: 2, pollIntervalSeconds: 0.05)
+    }
+    await fulfillment(of: [relay.waiting], timeout: asyncExpectationTimeoutSeconds)
+    XCTAssertTrue(try session.messageStore.applyNoteEdit("other device", to: post, editedAt: .now, eventID: "remote"))
+    relay.connected = true
+    let saved = await removal.value
+    XCTAssertFalse(saved)
+    XCTAssertFalse(published)
+    XCTAssertEqual(post.note, "other device")
+    XCTAssertTrue(session.pendingNoteEdits.isEmpty)
+  }
+
+  private func insertOwnPost(_ session: AppSession, in context: ModelContext) throws -> SessionMessageEntity {
+    try session.identityService.createNewIdentity()
+    let owner = try XCTUnwrap(session.identityService.pubkeyHex)
+    _ = try insertSessionFixture(
+      in: context, ownerPubkey: owner, createdByPubkey: owner, memberPubkeys: [owner]
+    )
+    let post = try makePost(owner: owner, author: owner, timestamp: .now.addingTimeInterval(-10))
+    context.insert(post)
+    try context.save()
+    return post
   }
 
   private func makePost(owner: String, author: String, timestamp: Date) throws -> SessionMessageEntity {

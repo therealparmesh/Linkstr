@@ -4,6 +4,7 @@ extension AppSession {
   func editPostNoteAwaitingRelay(
     _ note: String?,
     on post: SessionMessageEntity,
+    basedOn revision: String?,
     timeoutSeconds: TimeInterval = RelayMutationDefaults.timeoutSeconds,
     pollIntervalSeconds: TimeInterval = RelayMutationDefaults.pollIntervalSeconds
   ) async -> Bool {
@@ -44,6 +45,10 @@ extension AppSession {
 
       let normalized = normalizedNoteEdit(note)
       guard normalized != current.note else { return true }
+      guard current.noteEditEventID == revision else {
+        composeError = "a newer edit is already saved. review the note and try again."
+        return false
+      }
       let recipients = try activeRecipients.filter { member in
         if member == owner { return true }
         return try messageStore.isMemberActive(

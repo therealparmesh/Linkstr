@@ -11,8 +11,7 @@ extension SocialVideoExtractionService {
     else {
       return nil
     }
-    guard budget.permitsAttempt else { return nil }
-    let ogVideoCandidates = await facebookPageVideoURLs(from: sourceURL)
+    let ogVideoCandidates = await facebookPageVideoURLs(from: sourceURL, budget: budget)
     let ranked = rankCandidates(ogVideoCandidates, sourceURL: sourceURL)
     if let resolved = resolvePlayableMedia(
       from: ranked,
@@ -50,7 +49,7 @@ extension SocialVideoExtractionService {
   }
 
   /// Extracts direct CDN video URLs from post-scoped Open Graph metadata.
-  private func facebookPageVideoURLs(from sourceURL: URL) async -> [URL] {
+  private func facebookPageVideoURLs(from sourceURL: URL, budget: MediaDiscoveryBudget) async -> [URL] {
     var pageURLs = [sourceURL]
     if let videoID = SocialURLHeuristics.facebookVideoID(from: sourceURL),
       let mobileReelURL = URL(string: "https://m.facebook.com/reel/\(videoID)/"),
@@ -60,6 +59,7 @@ extension SocialVideoExtractionService {
     }
 
     for pageURL in pageURLs {
+      guard budget.permitsAttempt else { break }
       guard
         let page = await SocialMediaPageLoader.load(
           pageURL, userAgent: Self.mobileUserAgent),

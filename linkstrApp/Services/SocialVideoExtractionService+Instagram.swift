@@ -17,26 +17,23 @@ extension SocialVideoExtractionService {
       return nil
     }
 
-    var sawNonVideoPage = false
-    if budget.permitsAttempt {
-      let pageSummary = await instagramPageMediaSummary(
-        from: sourceURL,
-        expectedPostID: postID
-      )
-      let ranked = rankCandidates(pageSummary.videoURLs, sourceURL: sourceURL)
-      if let resolved = resolvePlayableMedia(
-        from: ranked,
-        sourceURL: sourceURL,
-        userAgent: Self.mobileUserAgent,
-        cookies: []
-      ) {
-        return resolved
-      }
+    let pageSummary = await instagramPageMediaSummary(
+      from: sourceURL,
+      expectedPostID: postID,
+      budget: budget
+    )
+    let ranked = rankCandidates(pageSummary.videoURLs, sourceURL: sourceURL)
+    if let resolved = resolvePlayableMedia(
+      from: ranked,
+      sourceURL: sourceURL,
+      userAgent: Self.mobileUserAgent,
+      cookies: []
+    ) {
+      return resolved
+    }
 
-      if pageSummary.confirmsNoVideo {
-        return .noVideo
-      }
-      sawNonVideoPage = pageSummary.mediaKind == .nonVideo
+    if pageSummary.confirmsNoVideo {
+      return .noVideo
     }
 
     if budget.permitsAttempt {
@@ -49,7 +46,7 @@ extension SocialVideoExtractionService {
       }
     }
 
-    if sawNonVideoPage {
+    if pageSummary.mediaKind == .nonVideo {
       return .noVideo
     }
     return .cannotExtract("could not find a usable video stream for this post.")
@@ -71,11 +68,13 @@ extension SocialVideoExtractionService {
 
   private func instagramPageMediaSummary(
     from pageURL: URL,
-    expectedPostID: String
+    expectedPostID: String,
+    budget: MediaDiscoveryBudget
   ) async -> InstagramPageMediaSummary {
     var mediaKind = SocialPostHTMLParser.InstagramMediaKind.unknown
 
     for userAgent in [Self.mobileUserAgent, Self.desktopUserAgent] {
+      guard budget.permitsAttempt else { break }
       guard
         let summary = await loadInstagramPageSummary(
           from: pageURL,
@@ -91,10 +90,12 @@ extension SocialVideoExtractionService {
       }
     }
 
-    if let embedSummary = await loadInstagramEmbedSummary(
-      from: pageURL,
-      expectedPostID: expectedPostID
-    ) {
+    if budget.permitsAttempt,
+      let embedSummary = await loadInstagramEmbedSummary(
+        from: pageURL,
+        expectedPostID: expectedPostID
+      )
+    {
       if !embedSummary.videoURLs.isEmpty || embedSummary.confirmsNoVideo {
         return embedSummary
       }

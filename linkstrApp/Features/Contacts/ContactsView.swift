@@ -201,11 +201,8 @@ private struct ContactRowView: View {
       LinkstrContactAvatar(name: identity.avatarName, size: LinkstrTheme.contactAvatarSize, seed: identity.npub)
         .accessibilityHidden(true)
 
-      LinkstrContactIdentityView(
-        identity: identity,
-        primaryFont: LinkstrTheme.font(.subheadline, weight: .medium)
-      )
-      .frame(maxWidth: .infinity, alignment: .leading)
+      LinkstrContactIdentityView(identity: identity)
+        .frame(maxWidth: .infinity, alignment: .leading)
 
       LinkstrDisclosureIndicator()
     }

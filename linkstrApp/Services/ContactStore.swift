@@ -26,7 +26,7 @@ final class ContactStore {
   }
 
   func normalizeFollowTarget(_ input: String) throws -> String {
-    if let normalized = NostrValueNormalizer.normalizedPubkeyHex(fromAnyPublicKeyString: input) {
+    if let normalized = ContactKeyParser.publicKeyHex(from: input) {
       return normalized
     }
     throw ContactStoreError.invalidContactKey

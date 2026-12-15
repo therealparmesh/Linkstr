@@ -13,7 +13,16 @@ struct AddContactSheet: View {
   @State private var npub = ""
   @State private var alias = ""
   @State private var isSubmitting = false
-  @State private var isPresentingConfirmation = false
+  private struct Confirmation: Identifiable {
+    let id: String
+    let alias: String
+    let existing: ContactAliasSnapshot?
+    let message: String
+
+    var title: String { existing == nil ? "add contact" : "save contact" }
+  }
+
+  @State private var confirmation: Confirmation?
   @State private var isPresentingScanner = false
   @State private var scannerErrorMessage: String?
   @State private var mutationFeedback = LinkstrSheetMutationFeedback()
@@ -58,7 +67,6 @@ struct AddContactSheet: View {
                     name: previewIdentity.avatarName, size: LinkstrTheme.contactAvatarSize, seed: previewIdentity.npub)
                   LinkstrContactIdentityView(
                     identity: previewIdentity,
-                    primaryFont: LinkstrTheme.font(.subheadline, weight: .medium),
                     nameLineLimit: 2,
                     keyLineLimit: nil
                   )
@@ -67,7 +75,10 @@ struct AddContactSheet: View {
               }
             }
 
-            LinkstrInsetSection(title: "alias", footer: "only you see this alias.") {
+            LinkstrInsetSection(
+              title: "private alias",
+              footer: aliasFooter(for: existingContact)
+            ) {
               TextField("optional alias", text: $alias, prompt: LinkstrTheme.placeholder("optional alias"))
                 .font(LinkstrTheme.font(.subheadline))
                 .textInputAutocapitalization(.words)
@@ -104,12 +115,12 @@ struct AddContactSheet: View {
           .disabled(!canSubmit)
         }
       }
-      .sheet(isPresented: $isPresentingConfirmation) {
+      .sheet(item: $confirmation) { confirmed in
         LinkstrConfirmationSheet(
-          title: actionTitle,
-          message: confirmationMessage(for: existingContact),
+          title: confirmed.title,
+          message: confirmed.message,
           isDestructive: false,
-          onConfirm: submitFollow
+          onConfirm: { submitFollow(confirmed) }
         )
       }
       .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -131,6 +142,17 @@ struct AddContactSheet: View {
           }
         }
       }
+      .onChange(of: previewPubkeyHex) { previous, _ in
+        if let existing = contactForPreview {
+          alias = existing.localAlias ?? ""
+        } else if previous != nil {
+          alias = ""
+        }
+      }
+      .onChange(of: existingContact?.localAlias) { previous, current in
+        guard existingContact != nil, normalizedAliasPreview == previous else { return }
+        alias = current ?? ""
+      }
       .onChange(of: npub) { _, _ in
         mutationFeedback.clear()
         guard normalizedScannerErrorMessage.isEmpty == false else { return }
@@ -140,15 +162,30 @@ struct AddContactSheet: View {
         mutationFeedback.clear()
       }
     }
+    .interactiveDismissDisabled(isSubmitting)
+  }
+
+  private func aliasFooter(for contact: ContactEntity?) -> String {
+    guard let contact else { return "adding a contact follows them publicly on nostr. only you see the alias." }
+    if let saved = contact.localAlias, saved != normalizedAliasPreview {
+      return normalizedAliasPreview == nil
+        ? "saving clears your private alias “\(saved)”."
+        : "saving replaces your private alias “\(saved)”."
+    }
+    return "only you see this alias."
   }
 
   private var canSubmit: Bool {
-    !isSubmitting && previewPubkeyHex != nil
+    guard let key = previewPubkeyHex, key != session.identityService.pubkeyHex else { return false }
+    return !isSubmitting
   }
 
   private var validationMessage: String? {
     if normalizedScannerErrorMessage.isEmpty == false {
       return normalizedScannerErrorMessage
+    }
+    if let key = previewPubkeyHex, key == session.identityService.pubkeyHex {
+      return "you can’t add yourself as a contact."
     }
     let trimmedNPub = npub.trimmingCharacters(in: .whitespacesAndNewlines)
     if trimmedNPub.isEmpty == false && previewPubkeyHex == nil {
@@ -160,7 +197,7 @@ struct AddContactSheet: View {
   private var footerStatus: LinkstrSheetFooterStatus? {
     mutationFeedback.footerStatus(
       isRunning: isSubmitting,
-      progressMessage: "connecting to add your contact",
+      progressMessage: "saving contact…",
       validationMessage: validationMessage,
       validationColor: LinkstrTheme.destructive.opacity(0.9)
     )
@@ -177,19 +214,26 @@ struct AddContactSheet: View {
   }
 
   private func confirmFollow() {
-    guard canSubmit else { return }
+    guard canSubmit, let key = previewPubkeyHex else { return }
     focusedField = nil
-    isPresentingConfirmation = true
+    let existing = contactForPreview
+    confirmation = Confirmation(
+      id: key, alias: alias, existing: existing.map(ContactAliasSnapshot.init),
+      message: confirmationMessage(for: existing))
   }
 
-  private func submitFollow() {
+  private func submitFollow(_ confirmed: Confirmation) {
     guard canSubmit else { return }
     focusedField = nil
     mutationFeedback.clear()
     isSubmitting = true
     Task { @MainActor in
       let result = await session.performFormMutation {
-        await session.addContact(npub: npub, alias: alias)
+        // A private edit must never turn into a new public follow after a sync.
+        if let existing = confirmed.existing {
+          return session.updateContactAlias(existing, alias: confirmed.alias)
+        }
+        return await session.addContact(npub: confirmed.id, alias: confirmed.alias)
       }
       isSubmitting = false
       if result.didSucceed {
@@ -211,8 +255,7 @@ struct AddContactSheet: View {
   }
 
   private var previewPubkeyHex: String? {
-    let candidate = ContactKeyParser.extractNPub(from: npub) ?? npub
-    return NostrValueNormalizer.normalizedPubkeyHex(fromAnyPublicKeyString: candidate)
+    ContactKeyParser.publicKeyHex(from: npub)
   }
 
   private var contactForPreview: ContactEntity? {

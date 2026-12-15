@@ -17,10 +17,8 @@ extension AppSession {
     else { return }
     // Save unrelated changes first so rollback only affects this follow-list update.
     try modelContext.save()
+    var savedPreference = false
     do {
-      if let aliasChange {
-        try privatePreferenceStore.save(aliasChange, keypair: keypair, saveImmediately: false)
-      }
       let added = try contactStore.replaceFollowedPubkeys(
         ownerPubkey: incoming.authorPubkey, pubkeyHexes: incoming.followedPubkeys,
         knownProfiles: remoteProfilesByPubkey, save: false
@@ -35,11 +33,14 @@ extension AppSession {
           try contact.updateAlias(name)
         }
       }
-      if let aliasChange, case .alias(let pubkey, let name) = aliasChange,
-        let contact = try contactStore.contact(
-          ownerPubkey: incoming.authorPubkey, targetPubkey: pubkey)
-      {
-        try contact.updateAlias(name)
+      // A private alias may sync before its public follow. An add can only fill an empty alias.
+      if let aliasChange, case .alias(let pubkey, let name) = aliasChange {
+        let contact = try contactStore.contact(ownerPubkey: incoming.authorPubkey, targetPubkey: pubkey)
+        if name == nil || contact?.localAlias == nil {
+          try privatePreferenceStore.save(aliasChange, keypair: keypair, saveImmediately: false)
+          try contact?.updateAlias(name)
+          savedPreference = true
+        }
       }
       try accountStateStore.stageFollowListState(
         ownerPubkey: incoming.authorPubkey, createdAt: incoming.createdAt,
@@ -52,7 +53,7 @@ extension AppSession {
     }
     latestAppliedFollowListCreatedAt = incoming.createdAt
     latestAppliedFollowListEventID = incoming.eventID
-    if aliasChange != nil { schedulePrivatePreferenceSync() }
+    if savedPreference { schedulePrivatePreferenceSync() }
   }
 
   func persistIncomingFollowList(_ incoming: ReceivedFollowList) {

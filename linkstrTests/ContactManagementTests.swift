@@ -160,6 +160,109 @@ final class ContactManagementTests: AppSessionTestCase {
     XCTAssertTrue(try fetchContacts(in: container.mainContext).isEmpty)
   }
 
+  func testPastedContactFormatsResolveToTheSameSavedIdentity() async throws {
+    var published = [[String]]()
+    let (session, container) = try makeSession(
+      disableNostrStartup: false, hasConnectedRelays: { true },
+      publishFollowList: { keys in
+        published.append(keys)
+        return "contact-receipt"
+      })
+    try session.identityService.createNewIdentity()
+    let peer = try TestKeyMaterialFactory.makeKeypair().publicKey
+    for input in [
+      "nostr:\(peer.npub)", peer.npub, peer.hex, "https://example.com/?npub=\(peer.npub)",
+      "Add \(peer.npub) please"
+    ] {
+      XCTAssertEqual(ContactKeyParser.publicKeyHex(from: input), peer.hex)
+      let saved = await session.addContact(npub: input, alias: "Alex")
+      XCTAssertTrue(saved)
+    }
+    let invalid = await session.addContact(npub: "not a key", alias: "")
+    XCTAssertFalse(invalid)
+    XCTAssertEqual(published, [[peer.hex]])
+    XCTAssertEqual(try fetchContacts(in: container.mainContext).map(\.targetPubkey), [peer.hex])
+  }
+
+  func testPrivateBackupDuringFollowPublicationWinsOverDraftAlias() async throws {
+    var release: CheckedContinuation<Void, Never>?
+    let started = expectation(description: "publishing follow")
+    let (session, container) = try makeSession(
+      publishFollowList: { _ in
+        await withCheckedContinuation {
+          release = $0
+          started.fulfill()
+        }
+        return "accepted"
+      })
+    try session.identityService.createNewIdentity()
+    let owner = try XCTUnwrap(session.identityService.keypair)
+    let peer = try TestKeyMaterialFactory.makePubkeyHex()
+    let synced = PrivatePreference.alias(pubkey: peer, name: "Synced")
+    let backup = try PrivatePreferenceCodec().event(for: synced, keypair: owner, createdAt: 100)
+
+    let addition = Task { await session.addContact(npub: peer, alias: "Draft") }
+    await fulfillment(of: [started], timeout: asyncExpectationTimeoutSeconds)
+    await session.receivePrivatePreference(backup)
+    release?.resume()
+    let saved = await addition.value
+
+    XCTAssertFalse(saved)
+    XCTAssertTrue(try XCTUnwrap(session.takeComposeError()).contains("private alias"))
+    XCTAssertEqual(try fetchContacts(in: container.mainContext).first?.localAlias, "Synced")
+    XCTAssertEqual(try session.privatePreferenceStore.record(for: synced, keypair: owner)?.event().id, backup.id)
+    XCTAssertEqual(session.latestAppliedFollowListEventID, "accepted")
+  }
+
+  func testConfirmedPrivateEditCannotReplaceSyncedAliasOrRestoreRemovedContact() throws {
+    let (session, container) = try makeSession()
+    try session.identityService.createNewIdentity()
+    let key = try XCTUnwrap(session.identityService.keypair)
+    let peer = try TestKeyMaterialFactory.makePubkeyHex()
+    let contact = try ContactEntity(ownerPubkey: key.publicKey.hex, targetPubkey: peer, alias: "first")
+    container.mainContext.insert(contact)
+    try container.mainContext.save()
+    let original = ContactAliasSnapshot(contact)
+
+    try contact.updateAlias("synced")
+    XCTAssertFalse(session.updateContactAlias(original, alias: "stale"))
+    XCTAssertEqual(contact.localAlias, "synced")
+    let synced = ContactAliasSnapshot(contact)
+    try session.contactStore.clearAllContacts(ownerPubkey: key.publicKey.hex)
+    XCTAssertFalse(session.updateContactAlias(synced, alias: "stale"))
+    XCTAssertTrue(try fetchContacts(in: container.mainContext).isEmpty)
+    XCTAssertNil(try session.privatePreferenceStore.nextPending(ownerPubkey: key.publicKey.hex))
+  }
+
+  func testLateContactFailureCannotOverwriteNewRelayStatus() async throws {
+    var release: CheckedContinuation<Void, Never>?
+    let started = expectation(description: "publishing follow list")
+    let (session, container) = try makeSession(
+      disableNostrStartup: false, hasConnectedRelays: { true },
+      publishFollowList: { _ in
+        await withCheckedContinuation {
+          release = $0
+          started.fulfill()
+        }
+        throw URLError(.cannotConnectToHost)
+      }
+    )
+    try session.identityService.createNewIdentity()
+    let peer = try TestKeyMaterialFactory.makePubkeyHex()
+    let addition = Task { await session.ensureContact(pubkey: peer) }
+    await fulfillment(of: [started], timeout: asyncExpectationTimeoutSeconds)
+    session.replaceNostrService()
+    session.composeError = "current message"
+    release?.resume()
+    let added = await addition.value
+
+    XCTAssertFalse(added)
+    XCTAssertTrue(try fetchContacts(in: container.mainContext).isEmpty)
+    XCTAssertEqual(session.composeError, "current message")
+  }
+}
+
+extension ContactManagementTests {
   func testProfileLookupsAreBoundedAndEmptyResultsExpire() throws {
     var batches: [[String]] = []
     let (session, _) = try makeSession(requestProfileMetadata: {

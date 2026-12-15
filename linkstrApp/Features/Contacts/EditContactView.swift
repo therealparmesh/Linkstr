@@ -9,6 +9,7 @@ struct EditContactView: View {
   @FocusState private var isEditingField: Bool
   @State private var pendingRemoval: ContactEntity?
   @State private var alias: String
+  @State private var aliasChanged = false
 
   init(contact: ContactEntity) {
     self.contact = contact
@@ -28,7 +29,12 @@ struct EditContactView: View {
             }
           }
 
-          LinkstrInsetSection(title: "alias", footer: "only you see this alias.") {
+          LinkstrInsetSection(
+            title: "private alias",
+            footer: aliasChanged && canSaveAlias
+              ? "your private alias changed on another device. save to replace it."
+              : "only you see this alias."
+          ) {
             TextField("optional alias", text: $alias, prompt: LinkstrTheme.placeholder("optional alias"))
               .focused($isEditingField)
               .font(LinkstrTheme.font(.subheadline))
@@ -73,6 +79,10 @@ struct EditContactView: View {
       }
       .linkstrKeyboardDismissal($isEditingField)
     }
+    .onChange(of: persistedAlias) { previous, current in
+      if normalizedAlias == previous { alias = current }
+      aliasChanged = normalizedAlias != current
+    }
     .contactRemoval(pending: $pendingRemoval) { dismiss() }
     .linkstrPinnedPageHeader {
       LinkstrPageHeader(title: "edit contact", backLabel: "back to contacts") {
@@ -86,7 +96,7 @@ struct EditContactView: View {
 
   private func saveAlias() {
     guard canSaveAlias else { return }
-    let didSave = session.updateContactAlias(contact, alias: alias)
+    let didSave = session.updateContactAlias(.init(contact), alias: alias)
     if didSave {
       dismiss()
     }

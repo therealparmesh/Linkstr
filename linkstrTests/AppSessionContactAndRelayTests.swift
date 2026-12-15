@@ -21,53 +21,52 @@ final class AppSessionContactAndRelayTests: AppSessionTestCase {
     XCTAssertNotEqual(contacts.first?.encryptedAlias, "Alice")
   }
 
-  func testAddContactOverwritesExistingAliasAndRejectsInvalidNPub() async throws {
-    let (session, container) = try makeSession()
+  func testAddingOwnKeyCannotPublishOrCreateAContact() async throws {
+    let (session, container) = try makeSession(
+      publishFollowList: { _ in
+        XCTFail("a self-follow must never be published")
+        return "self"
+      })
     try session.identityService.createNewIdentity()
-    let npub = try TestKeyMaterialFactory.makeNPub()
-
-    let didAdd = await session.addContact(npub: npub, alias: "Alice")
-    XCTAssertTrue(didAdd)
-
-    let didAddDuplicate = await session.addContact(npub: "  \(npub)  ", alias: "Alice 2")
-    XCTAssertTrue(didAddDuplicate)
-    XCTAssertNil(session.composeError)
-
-    let didAddInvalid = await session.addContact(npub: "not-an-npub", alias: "Bob")
-    XCTAssertFalse(didAddInvalid)
-    XCTAssertEqual(session.composeError, "invalid public key (npub).")
-
-    let contacts = try fetchContacts(in: container.mainContext)
-    XCTAssertEqual(contacts.count, 1)
-    XCTAssertEqual(contacts.first?.npub, npub)
-    XCTAssertEqual(contacts.first?.localAlias, "Alice 2")
+    let owner = try XCTUnwrap(session.identityService.keypair?.publicKey)
+    let added = await session.addContact(npub: owner.npub, alias: "myself")
+    XCTAssertFalse(added)
+    XCTAssertNotNil(session.takeComposeError())
+    let ensured = await session.ensureContact(pubkey: owner.hex)
+    XCTAssertFalse(ensured)
+    XCTAssertTrue(try fetchContacts(in: container.mainContext).isEmpty)
   }
 
-  func testAddContactOverwriteDoesNotRepublishFollowList() async throws {
-    var publishedFollowLists: [[String]] = []
+  func testContactAddedDuringReconnectKeepsSyncedAliasWithoutPublishingAgain() async throws {
+    let relay = ReconnectingRelay()
     let (session, container) = try makeSession(
       disableNostrStartup: false,
-      hasConnectedRelays: { true },
-      publishFollowList: { followedPubkeys in
-        publishedFollowLists.append(followedPubkeys)
-        return "follow-list-add-contact"
-      }
-    )
+      hasConnectedRelays: relay.isConnected,
+      publishFollowList: { _ in
+        XCTFail("the remote list already includes this contact")
+        return "local"
+      })
     try session.identityService.createNewIdentity()
-    let npub = try TestKeyMaterialFactory.makeNPub()
-
-    let didAdd = await session.addContact(npub: npub, alias: "Alice")
-    XCTAssertTrue(didAdd)
-
-    let didOverwrite = await session.addContact(npub: npub, alias: "Alice 2")
-    XCTAssertTrue(didOverwrite)
-
-    let contacts = try fetchContacts(in: container.mainContext)
-    XCTAssertEqual(contacts.count, 1)
-    let contact = try XCTUnwrap(contacts.first)
-    XCTAssertEqual(contact.localAlias, "Alice 2")
-    XCTAssertEqual(publishedFollowLists.count, 1)
-    XCTAssertEqual(publishedFollowLists.first, [contact.targetPubkey])
+    let owner = try XCTUnwrap(session.identityService.pubkeyHex)
+    let peer = try TestKeyMaterialFactory.makePubkeyHex()
+    container.mainContext.insert(RelayEntity(url: "wss://relay.example.invalid"))
+    try container.mainContext.save()
+    let addition = Task { await session.addContact(npub: peer, alias: "", pollIntervalSeconds: 0.05) }
+    await fulfillment(of: [relay.waiting], timeout: asyncExpectationTimeoutSeconds)
+    try session.applyFollowListState(
+      .init(eventID: "remote", authorPubkey: owner, followedPubkeys: [peer], createdAt: .now),
+      aliasChange: .alias(pubkey: peer, name: "Rafa"))
+    relay.connected = true
+    let added = await addition.value
+    XCTAssertTrue(added)
+    let contact = try XCTUnwrap(fetchContacts(in: container.mainContext).first)
+    XCTAssertEqual(contact.localAlias, "Rafa")
+    let conflictingAdd = await session.addContact(npub: peer, alias: "Old draft")
+    XCTAssertFalse(conflictingAdd)
+    XCTAssertEqual(contact.localAlias, "Rafa")
+    XCTAssertTrue(session.updateContactAlias(.init(contact), alias: "Confirmed"))
+    XCTAssertEqual(contact.localAlias, "Confirmed")
+    XCTAssertEqual(session.latestAppliedFollowListEventID, "remote")
   }
 
   func testUpdateContactAliasCanSetAndClearAlias() async throws {
@@ -81,11 +80,11 @@ final class AppSessionContactAndRelayTests: AppSessionTestCase {
     let contacts = try fetchContacts(in: container.mainContext)
     let alice = try XCTUnwrap(contacts.first)
 
-    let didUpdate = session.updateContactAlias(alice, alias: "Alice Updated")
+    let didUpdate = session.updateContactAlias(.init(alice), alias: "Alice Updated")
     XCTAssertTrue(didUpdate)
     XCTAssertEqual(session.resolvedIdentity(for: alice).displayName, "Alice Updated")
 
-    let didClearAlias = session.updateContactAlias(alice, alias: "   ")
+    let didClearAlias = session.updateContactAlias(.init(alice), alias: "   ")
     XCTAssertTrue(didClearAlias)
     XCTAssertNil(alice.localAlias)
     XCTAssertEqual(session.resolvedIdentity(for: alice).displayName, LinkstrResolvedIdentity.shortenedNPub(alice.npub))
@@ -114,7 +113,7 @@ final class AppSessionContactAndRelayTests: AppSessionTestCase {
     XCTAssertEqual(initialIdentity.chosenName, "Alice From Nostr")
     XCTAssertNil(initialIdentity.aliasedChosenName)
 
-    let didUpdateAlias = session.updateContactAlias(initialContact, alias: "Alice Local")
+    let didUpdateAlias = session.updateContactAlias(.init(initialContact), alias: "Alice Local")
     XCTAssertTrue(didUpdateAlias)
     session.resetRemoteProfileStateInMemory()
     let resolvedIdentity = session.resolvedIdentity(for: initialContact)

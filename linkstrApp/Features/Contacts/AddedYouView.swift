@@ -49,6 +49,9 @@ struct AddedYouView: View {
     let hasSearch = !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     ScrollView {
       VStack(alignment: .leading, spacing: LinkstrTheme.listBlockSpacing) {
+        Text("people who follow you publicly on nostr.")
+          .font(LinkstrTheme.font(.subheadline))
+          .foregroundStyle(LinkstrTheme.textSecondary)
         LinkstrSearchField(prompt: "search people", text: $query)
           .focused($isEditingField)
         if rows.isEmpty, !session.configuredRelays.contains(where: \.isEnabled) {
@@ -98,11 +101,8 @@ struct AddedYouView: View {
                 name: row.identity.avatarName, size: LinkstrTheme.contactAvatarSize, seed: row.identity.npub
               )
               .accessibilityHidden(true)
-              LinkstrContactIdentityView(
-                identity: row.identity,
-                primaryFont: LinkstrTheme.font(.subheadline, weight: .medium)
-              )
-              .frame(maxWidth: .infinity, alignment: .leading)
+              LinkstrContactIdentityView(identity: row.identity)
+                .frame(maxWidth: .infinity, alignment: .leading)
               if row.contact != nil {
                 Image(systemName: "checkmark")
                   .font(LinkstrTheme.font(.caption, weight: .medium))

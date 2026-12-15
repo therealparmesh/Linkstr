@@ -24,32 +24,23 @@ final class ProfileMutationLifetimeTests: AppSessionTestCase {
       let publication = Task { await session.updateOwnProfileName("obsolete name") }
       await fulfillment(of: [started], timeout: asyncExpectationTimeoutSeconds)
       session.replaceNostrService()
-      session.profileNameErrorMessage = "current profile problem"
       session.composeError = "current message"
       release?.resume()
       let result = await publication.value
 
       XCTAssertFalse(result)
       XCTAssertNil(session.currentProfileName)
-      XCTAssertEqual(session.profileNameErrorMessage, "current profile problem")
       XCTAssertEqual(session.composeError, "current message")
       XCTAssertNil(try fetchAccountStates(in: container.mainContext).first?.nostrProfileName)
     }
   }
 
   func testReplacedRelayWaitCannotOverwriteCurrentProfileError() async throws {
-    let started = expectation(description: "profile checked relay connection")
-    var checked = false
+    let relay = ReconnectingRelay()
     var published = false
     let (session, container) = try makeSession(
       disableNostrStartup: false,
-      hasConnectedRelays: {
-        if !checked {
-          checked = true
-          started.fulfill()
-        }
-        return false
-      },
+      hasConnectedRelays: relay.isConnected,
       publishRelayEvent: { event in
         published = true
         return event.id
@@ -61,15 +52,42 @@ final class ProfileMutationLifetimeTests: AppSessionTestCase {
     let publication = Task {
       await session.updateOwnProfileName("obsolete name", timeoutSeconds: 0.2, pollIntervalSeconds: 0.05)
     }
-    await fulfillment(of: [started], timeout: asyncExpectationTimeoutSeconds)
+    await fulfillment(of: [relay.waiting], timeout: asyncExpectationTimeoutSeconds)
     session.replaceNostrService()
-    session.profileNameErrorMessage = "current profile problem"
     session.composeError = "current message"
     let result = await publication.value
 
     XCTAssertFalse(result)
     XCTAssertFalse(published)
-    XCTAssertEqual(session.profileNameErrorMessage, "current profile problem")
     XCTAssertEqual(session.composeError, "current message")
+  }
+
+  func testProfileRemovalCannotEraseANameReceivedWhileReconnecting() async throws {
+    let relay = ReconnectingRelay()
+    let (session, container) = try makeSession(
+      disableNostrStartup: false,
+      hasConnectedRelays: relay.isConnected,
+      publishRelayEvent: { event in
+        XCTFail("a stale profile removal must never be published")
+        return event.id
+      })
+    try session.identityService.createNewIdentity()
+    let owner = try XCTUnwrap(session.identityService.pubkeyHex)
+    container.mainContext.insert(RelayEntity(url: "wss://relay.example.invalid"))
+    try container.mainContext.save()
+    session.persistIncomingProfileMetadata(
+      try makeIncomingProfileMetadata(
+        eventID: "original", authorPubkey: owner, createdAt: .now.addingTimeInterval(-60), chosenName: "First"))
+    let removal = Task { await session.updateOwnProfileName(nil, pollIntervalSeconds: 0.05) }
+    await fulfillment(of: [relay.waiting], timeout: asyncExpectationTimeoutSeconds)
+    session.persistIncomingProfileMetadata(
+      try makeIncomingProfileMetadata(
+        eventID: "new", authorPubkey: owner, createdAt: .now, chosenName: "Remote"))
+    relay.connected = true
+    let saved = await removal.value
+    XCTAssertFalse(saved)
+    XCTAssertEqual(session.currentProfileName, "Remote")
+    XCTAssertEqual(try fetchAccountStates(in: container.mainContext).first?.nostrProfileName, "Remote")
+    XCTAssertNotNil(session.takeComposeError())
   }
 }

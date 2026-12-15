@@ -276,7 +276,6 @@ final class AppSession: ObservableObject {
   @Published var pendingCreatedAccountNsec: String?
   @Published var currentProfileName: String?
   @Published var remoteProfilesByPubkey: [String: KnownProfileSnapshot] = [:]
-  @Published var profileNameErrorMessage: String?
 
   var shouldShowOnboarding: Bool {
     !hasIdentity || pendingCreatedAccountNsec != nil

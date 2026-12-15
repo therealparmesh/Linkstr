@@ -6,6 +6,7 @@ import SwiftUI
 
 struct OnboardingView: View {
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  @Environment(\.scenePhase) private var scenePhase
   @EnvironmentObject private var session: AppSession
   @FocusState private var isEditingField: Bool
   @State private var secretKey = ""
@@ -45,8 +46,10 @@ struct OnboardingView: View {
     }
     .linkstrKeyboardDismissal($isEditingField)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    .onChange(of: scenePhase) { _, phase in
+      if phase != .active { isSecretKeyVisible = false }
+    }
     .onChange(of: createdProfileName) { _, _ in
-      session.clearProfileNameError()
       accountFeedback.clear()
     }
   }
@@ -59,8 +62,7 @@ struct OnboardingView: View {
     HStack(spacing: LinkstrTheme.rowSpacing) {
       LinkstrAppIconBadge(size: 44)
         .accessibilityHidden(true)
-      LinkstrScreenTitle(title: session.pendingCreatedAccountNsec == nil ? "welcome to linkstr" : "save your key")
-        .lineLimit(3)
+      LinkstrScreenTitle(title: session.pendingCreatedAccountNsec == nil ? "linkstr" : "save your key")
     }
   }
 
@@ -73,7 +75,7 @@ struct OnboardingView: View {
           : AnyLayout(HStackLayout(spacing: LinkstrTheme.metaSpacing))
         layout {
           Group {
-            if isSecretKeyVisible {
+            if isSecretKeyVisible && scenePhase == .active {
               TextField("secret key (nsec)", text: $secretKey, prompt: LinkstrTheme.placeholder("secret key (nsec)"))
             } else {
               SecureField("secret key (nsec)", text: $secretKey, prompt: LinkstrTheme.placeholder("secret key (nsec)"))
@@ -147,22 +149,26 @@ struct OnboardingView: View {
         } label: {
           LinkstrActionButtonLabel(title: "create account", systemImage: "plus.circle.fill")
         }
-        .linkstrSecondaryButton()
+        .linkstrPrimaryButton(prominent: secretKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
       }
     }
   }
 
   private func createdAccountStep(nsec: String) -> some View {
     VStack(alignment: .leading, spacing: LinkstrTheme.sectionStackSpacing) {
-      LinkstrInsetSection(
-        title: "secret key (nsec)",
-        footer: "keep this key private. anyone with it can sign in as you."
-      ) {
+      LinkstrInsetSection(title: "secret key (nsec)") {
+        Text("keep this key private. anyone with it can sign in as you.")
+          .font(LinkstrTheme.font(.footnote))
+          .foregroundStyle(LinkstrTheme.amber)
         Text(nsec)
           .font(LinkstrTheme.font(.footnote))
           .foregroundStyle(LinkstrTheme.textSecondary)
+          .typesettingLanguage(.init(languageCode: .unavailable))
+          .fixedSize(horizontal: false, vertical: true)
           .textSelection(.enabled)
           .privacySensitive()
+          .redacted(reason: scenePhase == .active ? [] : .privacy)
+          .accessibilityHidden(scenePhase != .active)
           .linkstrInputField()
 
         Button {
@@ -175,8 +181,8 @@ struct OnboardingView: View {
       }
 
       LinkstrInsetSection(
-        title: "profile name",
-        footer: "optional. others can see this name."
+        title: "profile name", accessory: "optional",
+        footer: "saving publishes this name on nostr."
       ) {
         TextField("name others see", text: $createdProfileName, prompt: LinkstrTheme.placeholder("name others see"))
           .font(LinkstrTheme.font(.subheadline))
@@ -223,7 +229,6 @@ struct OnboardingView: View {
 
   private func completePendingAccountCreation() {
     guard !isSavingCreatedProfileName else { return }
-    session.clearProfileNameError()
     accountFeedback.clear()
     guard normalizedCreatedProfileName != nil else {
       session.completePendingAccountCreation()

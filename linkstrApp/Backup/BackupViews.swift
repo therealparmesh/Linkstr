@@ -10,10 +10,10 @@ struct BackupSection: View {
   @State private var exportError: Error?
 
   var body: some View {
-    LinkstrInsetSection(
-      title: "backup",
-      footer: "your backup contains your secret key. anyone with the file can access your account."
-    ) {
+    LinkstrInsetSection(title: "backup") {
+      Text("the file is unencrypted and includes your secret key. anyone with it can access your account.")
+        .font(LinkstrTheme.font(.footnote))
+        .foregroundStyle(LinkstrTheme.textSecondary)
       Button {
         exportError = nil
         isPreparing = true
@@ -148,7 +148,7 @@ private struct RestoreBackupSheet: View {
             }
             .font(LinkstrTheme.font(.subheadline))
             .foregroundStyle(LinkstrTheme.textPrimary)
-            Text("restores this account and app settings. newer saved changes are kept.")
+            Text("merges this account’s data, keeps newer changes and restores settings from the backup.")
               .font(LinkstrTheme.font(.footnote))
               .foregroundStyle(LinkstrTheme.textSecondary)
             if let restoreError {

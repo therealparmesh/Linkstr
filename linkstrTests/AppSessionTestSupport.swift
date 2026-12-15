@@ -5,6 +5,21 @@ import XCTest
 @testable import linkstr
 
 @MainActor
+final class ReconnectingRelay {
+  let waiting = XCTestExpectation(description: "waiting for a writable relay")
+  var connected = false
+  private var didPoll = false
+
+  func isConnected() -> Bool {
+    if !didPoll {
+      didPoll = true
+      waiting.fulfill()
+    }
+    return connected
+  }
+}
+
+@MainActor
 class AppSessionTestCase: XCTestCase {
   let shortRelayMutationTimeoutSeconds: TimeInterval = 0.05
   let shortRelayMutationPollIntervalSeconds: TimeInterval = 0.01

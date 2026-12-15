@@ -30,11 +30,12 @@ extension AppSessionContactAndRelayTests {
     try session.identityService.createNewIdentity()
     let invalidName = String(repeating: "a", count: NostrProfileMetadata.maxChosenNameLength + 1)
 
-    let didSave = await session.updateOwnProfileName(invalidName)
+    let result = await session.performFormMutation { await session.updateOwnProfileName(invalidName) }
 
-    XCTAssertFalse(didSave)
+    XCTAssertFalse(result.didSucceed)
+    XCTAssertNil(session.composeError)
     XCTAssertEqual(
-      session.profileNameErrorMessage,
+      result.errorMessage,
       "profile name must be \(NostrProfileMetadata.maxChosenNameLength) characters or fewer."
     )
     XCTAssertNil(session.currentProfileName)
@@ -69,7 +70,6 @@ extension AppSessionContactAndRelayTests {
     await restoredSession.boot()
 
     XCTAssertEqual(restoredSession.currentProfileName, "Restored Name")
-    XCTAssertNil(restoredSession.profileNameErrorMessage)
   }
 
   func testBootRestoresContactNamesWithoutSuppressingRefreshOrPersistingNonContacts() async throws {
@@ -233,6 +233,27 @@ extension AppSessionContactAndRelayTests {
     XCTAssertFalse(didRemove)
     XCTAssertEqual(session.composeError, "blocked: policy")
     XCTAssertEqual(try fetchContacts(in: container.mainContext).count, 1)
+  }
+
+  func testNonCreatorArchiveFailurePreservesVisibilityAndReportsError() throws {
+    let (session, container) = try makeSession()
+    try session.identityService.createNewIdentity()
+    let owner = try XCTUnwrap(session.identityService.keypair)
+    let creator = try TestKeyMaterialFactory.makePubkeyHex()
+    let target = try insertSessionFixture(
+      in: container.mainContext, ownerPubkey: owner.publicKey.hex, createdByPubkey: creator,
+      memberPubkeys: [owner.publicKey.hex, creator])
+    let preference = PrivatePreference.archive(sessionID: target.sessionID, archived: false)
+    let store = session.privatePreferenceStore
+    try store.save(preference, keypair: owner)
+    let record = try XCTUnwrap(store.record(for: preference, keypair: owner))
+    record.eventData = Data()
+    try container.mainContext.save()
+
+    XCTAssertFalse(session.canManageSession(for: target))
+    XCTAssertFalse(session.setSessionArchived(sessionID: target.sessionID, archived: true))
+    XCTAssertFalse(target.isArchived)
+    XCTAssertEqual(session.takeComposeError(), "couldn’t read the saved archive setting for this session.")
   }
 
   func testSetSessionArchivedAffectsSessionMessages() throws {

@@ -111,6 +111,16 @@ struct RootView: View {
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .tint(LinkstrTheme.accent)
+    .safeAreaInset(edge: .top, spacing: 0) {
+      if session.isUsingRecoveryStore {
+        Text("temporary mode · local changes won’t be saved")
+          .font(LinkstrTheme.font(.footnote, weight: .medium))
+          .foregroundStyle(LinkstrTheme.amber)
+          .padding(LinkstrTheme.compactSpacing)
+          .frame(maxWidth: .infinity)
+          .background(LinkstrTheme.panel)
+      }
+    }
     .onReceive(pushNotifications.$pendingNavigation.receive(on: RunLoop.main)) { _ in
       guard let request = pushNotifications.pendingNavigation else { return }
       deepLinkHandler.clearPendingRoutes()

@@ -126,9 +126,6 @@ extension AppSession {
     return message
   }
 
-  func clearProfileNameError() {
-    profileNameErrorMessage = nil
-  }
 }
 
 // MARK: - Session Lifecycle & Archive
@@ -171,6 +168,9 @@ extension AppSession {
     do {
       try savePrivatePreference(.archive(sessionID: sessionID, archived: archived))
       return true
+    } catch is DecodingError {
+      composeError = "couldn’t read the saved archive setting for this session."
+      return false
     } catch {
       report(error: error)
       return false

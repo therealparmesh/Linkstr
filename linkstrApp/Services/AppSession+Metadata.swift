@@ -12,13 +12,13 @@ extension AppSession {
     pollIntervalSeconds: TimeInterval = RelayMutationDefaults.pollIntervalSeconds
   ) async -> Bool {
     guard let keypair = identityService.keypair, let ownerPubkey = identityService.pubkeyHex else {
-      let message = "you're signed out. sign in to manage your profile."
-      profileNameErrorMessage = message
-      composeError = message
+      composeError = "you're signed out. sign in to manage your profile."
       return false
     }
 
     let sourceService = nostrService
+    let revision = (latestAppliedProfileMetadataCreatedAt, latestAppliedProfileMetadataEventID)
+    let conflict = "your profile changed on another device. review your name before saving again."
     do {
       let normalizedProfileName = try NostrProfileMetadata.validatedOwnChosenName(profileName)
       try await prepareRelayMutationIfNeeded(
@@ -28,6 +28,10 @@ extension AppSession {
         after: latestAppliedProfileMetadataCreatedAt, subject: "profile",
         publicationOverridden: testingOverrides.publishRelayEvent != nil)
       try checkMutationContext(ownerPubkey: ownerPubkey, sourceService: sourceService)
+      guard revision == (latestAppliedProfileMetadataCreatedAt, latestAppliedProfileMetadataEventID) else {
+        composeError = conflict
+        return false
+      }
       let content = try NostrProfileMetadata.mergedContent(
         existingContent: currentProfileMetadataContent, chosenName: normalizedProfileName)
       let event = try NostrEvent.Builder<NostrEvent>(kind: .metadata)
@@ -40,26 +44,18 @@ extension AppSession {
         event.id == latestAppliedProfileMetadataEventID
           || shouldApplyOwnProfileMetadata(createdAt: event.createdDate, eventID: event.id)
       else {
-        throw NostrServiceError.publishRejected("profile changed on another device. try again.")
+        composeError = conflict
+        return false
       }
       try persistOwnProfileMetadataState(
         ownerPubkey: ownerPubkey, chosenName: normalizedProfileName, content: content,
         createdAt: event.createdDate, eventID: event.id)
-      profileNameErrorMessage = nil
       composeError = nil
       return true
     } catch MutationPreparationError.relayBlocked {
-      guard identityService.pubkeyHex == ownerPubkey, nostrService === sourceService,
-        !Task.isCancelled
-      else { return false }
-      profileNameErrorMessage = composeError
       return false
     } catch {
-      guard identityService.pubkeyHex == ownerPubkey, nostrService === sourceService,
-        !Task.isCancelled, !(error is CancellationError)
-      else { return false }
-      profileNameErrorMessage = error.localizedDescription
-      report(error: error)
+      reportMutationError(error, ownerPubkey: ownerPubkey, sourceService: sourceService)
       return false
     }
   }

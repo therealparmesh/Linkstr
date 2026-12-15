@@ -33,7 +33,7 @@ extension AppSessionContactAndRelayTests {
     XCTAssertFalse(result)
     XCTAssertEqual(session.currentProfileName, "Remote")
     XCTAssertEqual(try fetchAccountStates(in: container.mainContext).first?.nostrProfileName, "Remote")
-    XCTAssertEqual(session.profileNameErrorMessage, "profile changed on another device. try again.")
+    XCTAssertTrue(try XCTUnwrap(session.takeComposeError()).contains("profile changed"))
   }
 
   func testSequentialProfileEditsPublishIncreasingTimestamps() async throws {
@@ -77,7 +77,7 @@ extension AppSessionContactAndRelayTests {
     XCTAssertFalse(result)
     XCTAssertEqual(session.identityService.pubkeyHex, replacement.publicKey.hex)
     XCTAssertNil(session.currentProfileName)
-    XCTAssertNil(session.profileNameErrorMessage)
+    XCTAssertNil(session.composeError)
   }
 
   func testContactProfileCachePersistsAndRemainsAccountScoped() throws {

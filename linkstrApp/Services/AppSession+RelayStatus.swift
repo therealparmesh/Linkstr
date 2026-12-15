@@ -10,11 +10,13 @@ extension AppSession {
     }
   }
 
-  func reportMutationError(_ error: Error, ownerPubkey: String, sourceService: NostrDMService) {
+  func reportMutationError(
+    _ error: Error, ownerPubkey: String, sourceService: NostrDMService, prefix: String = ""
+  ) {
     guard !Task.isCancelled, !(error is CancellationError),
       identityService.pubkeyHex == ownerPubkey, nostrService === sourceService
     else { return }
-    report(error: error)
+    composeError = prefix + error.localizedDescription
   }
 
   func nextPublicationTimestamp(after updatedAt: Date?, subject: String, publicationOverridden: Bool)
@@ -125,13 +127,6 @@ extension AppSession {
       relayRuntimeStatusByURL[relay.url]?.message?.trimmingCharacters(in: .whitespacesAndNewlines)
       ?? ""
     return trimmedRuntime.isEmpty ? nil : trimmedRuntime
-  }
-
-  func connectedRelayCount(for relays: [RelayEntity]) -> Int {
-    relays.count { relay in
-      relay.isEnabled
-        && (relayStatus(for: relay) == .connected || relayStatus(for: relay) == .readOnly)
-    }
   }
 
   func effectiveRelayStatus(for relay: RelayEntity) -> RelayHealthStatus {

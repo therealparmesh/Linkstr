@@ -85,7 +85,7 @@ struct LinkstrAppMain: App {
               LinkstrStorageRecoveryView(
                 title: "local storage unavailable",
                 message: "linkstr couldn’t open saved data. retry startup or continue temporarily. "
-                  + "changes you make in temporary mode won’t be saved when the app closes.",
+                  + "temporary data disappears when you close the app. actions sent to relays can still reach others.",
                 diagnostics: storageIssue,
                 primaryActionTitle: "retry startup",
                 onPrimaryAction: { bootstrap.reload() },

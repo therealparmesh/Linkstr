@@ -213,7 +213,9 @@ final class AppSessionAccountAndStorageTests: AppSessionTestCase {
     )
 
     XCTAssertFalse(didDelete)
-    XCTAssertEqual(session.composeError, "blocked: policy")
+    let warning = try XCTUnwrap(session.takeComposeError())
+    XCTAssertTrue(warning.contains("public follow list"))
+    XCTAssertTrue(warning.contains("blocked: policy"))
     XCTAssertNotNil(session.identityService.keypair)
     XCTAssertEqual(try fetchContacts(in: container.mainContext).count, 1)
     XCTAssertEqual(try fetchMessages(in: container.mainContext).count, 1)
@@ -314,4 +316,66 @@ extension AppSessionAccountAndStorageTests {
     XCTAssertFalse(FileManager.default.fileExists(atPath: videoURL.path))
   }
 
+  func testTemporaryStorageBlocksCleanupBeforeSignOutOrPublication() async throws {
+    let (session, _) = try makeSession(
+      disableNostrStartup: false, hasConnectedRelays: { true },
+      publishFollowList: { _ in
+        XCTFail("unexpected follow list"); return "follows"
+      },
+      publishRelayEvent: { _ in
+        XCTFail("unexpected deletion"); return "vanish"
+      })
+    try session.identityService.createNewIdentity()
+    let owner = try XCTUnwrap(session.identityService.pubkeyHex)
+    session.isUsingRecoveryStore = true
+    session.logOut(clearLocalData: true)
+    XCTAssertEqual(session.identityService.pubkeyHex, owner)
+    XCTAssertNotNil(session.takeComposeError())
+    let deleted = await session.deleteAccountAwaitingRelay()
+    XCTAssertFalse(deleted)
+    XCTAssertEqual(session.identityService.pubkeyHex, owner)
+    XCTAssertNotNil(session.takeComposeError())
+    session.logOut(clearLocalData: false)
+    XCTAssertNil(session.identityService.pubkeyHex)
+  }
+
+  func testReplacingRelayServiceStopsPendingAccountDeletion() async throws {
+    for waitingForVanish in [false, true] {
+      var release: CheckedContinuation<Void, Never>?
+      var vanishCount = 0
+      let started = expectation(description: "account publication started")
+      let pause = {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+          release = continuation
+          started.fulfill()
+        }
+      }
+      let (session, _) = try makeSession(
+        disableNostrStartup: false, hasConnectedRelays: { true },
+        publishFollowList: { _ in
+          if !waitingForVanish { await pause() }
+          return "empty-list"
+        },
+        publishRelayEvent: { _ in
+          vanishCount += 1
+          if waitingForVanish { await pause() }
+          return "vanish"
+        },
+        clearLocalAccountData: { _ in XCTFail("stale deletion cleared local data") }
+      )
+      try session.identityService.createNewIdentity()
+      let owner = try XCTUnwrap(session.identityService.pubkeyHex)
+      let deletion = Task { await session.deleteAccountAwaitingRelay() }
+      await fulfillment(of: [started], timeout: asyncExpectationTimeoutSeconds)
+      session.replaceNostrService()
+      session.composeError = "current message"
+      release?.resume()
+      let didDelete = await deletion.value
+
+      XCTAssertFalse(didDelete)
+      XCTAssertEqual(vanishCount, waitingForVanish ? 1 : 0)
+      XCTAssertEqual(session.identityService.pubkeyHex, owner)
+      XCTAssertEqual(session.composeError, "current message")
+    }
+  }
 }

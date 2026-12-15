@@ -16,21 +16,23 @@ struct YouView: View {
       LinkstrBackgroundView()
       content
         .linkstrPinnedPageHeader {
-          LinkstrPageHeader(title: "you") { EmptyView() }
+          LinkstrPageHeader(title: "you") {
+            LinkstrHeaderButton(title: "settings", icon: "gearshape", action: openSettings)
+          }
         }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    .onAppear {
-      session.clearProfileNameError()
-      syncProfileNameDraft()
-    }
-    .onChange(of: session.currentProfileName) { _, _ in
-      if !isSavingProfileName {
+    .onChange(of: session.currentProfileName) { previous, _ in
+      guard !isSavingProfileName else { return }
+      if !isEditingProfile || !canSaveProfileName
+        || normalizedProfileNameDraft == NostrProfileMetadata.normalizedChosenName(previous)
+      {
         syncProfileNameDraft()
+      } else {
+        profileFeedback.record(errorMessage: "your profile changed on another device. save to publish your edit.")
       }
     }
     .onChange(of: profileNameDraft) { _, _ in
-      session.clearProfileNameError()
       profileFeedback.clear()
     }
   }
@@ -42,7 +44,6 @@ struct YouView: View {
         VStack(alignment: .leading, spacing: LinkstrTheme.sectionStackSpacing) {
           profileHeader(npub: npub)
           identitySection(npub: npub)
-          LinkstrPageShortcut(title: "settings", icon: "gearshape", action: openSettings)
         }
         .linkstrPageContentLayout(topPadding: LinkstrTheme.pinnedPageContentTopPadding)
       }
@@ -81,24 +82,13 @@ struct YouView: View {
           .linkstrBarChrome()
         }
       }
-    } else {
-      LinkstrCenteredEmptyStateView(
-        title: "no identity",
-        systemImage: "person.crop.circle.badge.exclamationmark",
-        description: "sign in or create an account in settings.",
-        actionTitle: "open settings",
-        actionSystemImage: "gearshape",
-        action: openSettings
-      )
-      .linkstrPageContentLayout(topPadding: LinkstrTheme.pinnedPageContentTopPadding)
     }
   }
 
   private var profileNameSection: some View {
     LinkstrInsetSection(
       title: "profile name",
-      footer: isClearingProfileName
-        ? "confirm to remove your profile name." : "optional. others can see this name."
+      footer: profileNameFooter
     ) {
       TextField("name others see", text: $profileNameDraft, prompt: LinkstrTheme.placeholder("name others see"))
         .font(LinkstrTheme.font(.subheadline))
@@ -129,11 +119,13 @@ struct YouView: View {
 
       VStack(alignment: .leading, spacing: 0) {
         Text(session.currentProfileName ?? LinkstrResolvedIdentity.shortenedNPub(npub))
+          .typesettingLanguage(.init(languageCode: .unavailable))
           .font(LinkstrTheme.font(.title2, weight: .semibold))
           .foregroundStyle(LinkstrTheme.textPrimary)
           .fixedSize(horizontal: false, vertical: true)
 
         Button {
+          syncProfileNameDraft()
           isEditingProfile = true
         } label: {
           Text("edit profile")
@@ -150,6 +142,10 @@ struct YouView: View {
 
   private func identitySection(npub: String) -> some View {
     VStack(spacing: LinkstrTheme.compactSpacing) {
+      Text("your public key")
+        .font(LinkstrTheme.font(.subheadline, weight: .semibold))
+        .foregroundStyle(LinkstrTheme.textPrimary)
+        .accessibilityAddTraits(.isHeader)
       if let qrImage {
         Image(uiImage: qrImage)
           .interpolation(.none)
@@ -211,6 +207,15 @@ private extension YouView {
     normalizedProfileNameDraft == nil && session.currentProfileName != nil
   }
 
+  private var profileNameFooter: String {
+    guard let current = session.currentProfileName, canSaveProfileName else {
+      return "saving publishes this name on nostr."
+    }
+    return isClearingProfileName
+      ? "saving removes “\(current)” from your nostr profile."
+      : "saving replaces “\(current)” on your nostr profile."
+  }
+
   private var profileNameButtonTitle: String {
     if isSavingProfileName {
       return "saving profile name…"
@@ -247,6 +252,7 @@ private extension YouView {
   }
 
   private func syncProfileNameDraft() {
+    profileFeedback.clear()
     profileNameDraft = session.currentProfileName ?? ""
   }
 }

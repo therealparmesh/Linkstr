@@ -15,7 +15,6 @@ extension AppSession {
       try identityService.createNewIdentity()
       pendingCreatedAccountNsec = try identityService.revealNsec()
       refreshIdentityState()
-      profileNameErrorMessage = nil
       composeError = nil
       scheduleNostrStartup(maxAttempts: IdentityLoadRetryDefaults.activeAttempts)
     } catch {
@@ -26,7 +25,6 @@ extension AppSession {
 
   func completePendingAccountCreation() {
     pendingCreatedAccountNsec = nil
-    profileNameErrorMessage = nil
   }
 
   @discardableResult
@@ -63,7 +61,6 @@ extension AppSession {
       try identityService.importNsec(nsec)
       pendingCreatedAccountNsec = nil
       refreshIdentityState()
-      profileNameErrorMessage = nil
       composeError = nil
       scheduleNostrStartup(maxAttempts: IdentityLoadRetryDefaults.activeAttempts)
     } catch {
@@ -78,11 +75,11 @@ extension AppSession {
     schedulePushDeviceUnregistration(deviceToken: token, keypair: keypair)
     resetRuntimeSessionState()
     refreshIdentityState()
-    profileNameErrorMessage = nil
   }
 
   func logOut(clearLocalData: Bool) {
     guard !isRestoringBackup, restoreRecoveryError == nil else { return }
+    guard !clearLocalData || requirePersistentAccountStorage() else { return }
     let ownerPubkey = identityService.pubkeyHex
     do {
       try signOut()
@@ -110,9 +107,11 @@ extension AppSession {
     timeoutSeconds: TimeInterval = RelayMutationDefaults.timeoutSeconds,
     pollIntervalSeconds: TimeInterval = RelayMutationDefaults.pollIntervalSeconds
   ) async -> Bool {
+    guard requirePersistentAccountStorage() else { return false }
     let owner = identityService.pubkeyHex
+    let sourceService = nostrService
     return await contactMutations.run { [self] in
-      guard identityService.pubkeyHex == owner else { return false }
+      guard !Task.isCancelled, identityService.pubkeyHex == owner, nostrService === sourceService else { return false }
       return await deleteAccountSerially(timeoutSeconds: timeoutSeconds, pollIntervalSeconds: pollIntervalSeconds)
     }
   }
@@ -123,30 +122,36 @@ extension AppSession {
       return false
     }
 
+    let sourceService = nostrService
+    var clearedFollowList = false
     do {
       try await prepareRelayMutationIfNeeded(
         timeoutSeconds: timeoutSeconds,
         pollIntervalSeconds: pollIntervalSeconds
       )
-      guard !Task.isCancelled, identityService.pubkeyHex == ownerPubkey else { return false }
+      try checkMutationContext(ownerPubkey: ownerPubkey, sourceService: sourceService)
       if isRelayPublicationEnabledForCurrentProcess() {
         _ = try await publishFollowListAwaitingRelayAcceptance(followedPubkeyHexes: [])
-        guard !Task.isCancelled, identityService.pubkeyHex == ownerPubkey else { return false }
+        clearedFollowList = true
+        try checkMutationContext(ownerPubkey: ownerPubkey, sourceService: sourceService)
         _ = try await publishEventAwaitingRelayAcceptance(
           makeVanishEvent(
             relayURLs: try relayStore.fetchRelays().filter(\.isEnabled).map(\.url),
             signedBy: keypair
           )
         )
+        try checkMutationContext(ownerPubkey: ownerPubkey, sourceService: sourceService)
       }
     } catch MutationPreparationError.relayBlocked {
       return false
     } catch {
-      if !Task.isCancelled, identityService.pubkeyHex == ownerPubkey { report(error: error) }
+      let warning =
+        clearedFollowList
+        ? "deletion stopped. a relay accepted your empty public follow list. " : ""
+      reportMutationError(error, ownerPubkey: ownerPubkey, sourceService: sourceService, prefix: warning)
       return false
     }
 
-    guard !Task.isCancelled, identityService.pubkeyHex == ownerPubkey else { return false }
     do {
       try signOut()
     } catch {
@@ -162,6 +167,12 @@ extension AppSession {
     }
     composeError = nil
     return true
+  }
+
+  private func requirePersistentAccountStorage() -> Bool {
+    guard isUsingRecoveryStore else { return true }
+    composeError = "restart linkstr with local storage available before removing account data."
+    return false
   }
 
   func clearLocalAccountData(ownerPubkey: String) throws {

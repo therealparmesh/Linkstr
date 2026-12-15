@@ -20,7 +20,13 @@ struct LinkstrAdaptiveButtonRow<Content: View>: View {
 }
 
 struct SettingsView: View {
-  let showRelays: Bool
+  @State private var relaysExpanded: Bool
+  @State private var confirmingRelayReset = false
+
+  init(showRelays: Bool) {
+    _relaysExpanded = State(initialValue: showRelays)
+  }
+
   @Environment(\.scenePhase) private var scenePhase
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @EnvironmentObject var session: AppSession
@@ -77,7 +83,7 @@ struct SettingsView: View {
         .linkstrPageContentLayout(topPadding: LinkstrTheme.pinnedPageContentTopPadding)
       }
       .onAppear {
-        guard showRelays else { return }
+        guard relaysExpanded else { return }
         // Resolve section frames after the first layout pass.
         DispatchQueue.main.async { proxy.scrollTo(relaysAnchor, anchor: .top) }
       }
@@ -91,13 +97,17 @@ struct SettingsView: View {
       Button("log out and keep local data") {
         session.logOut(clearLocalData: false)
       }
-      Button("log out and clear local data", role: .destructive) {
-        session.logOut(clearLocalData: true)
+      if !session.isUsingRecoveryStore {
+        Button("log out and clear local data", role: .destructive) {
+          session.logOut(clearLocalData: true)
+        }
       }
       Button("cancel", role: .cancel) {}
     } message: {
       Text(
-        "choose whether to keep this account’s sessions, posts, and contacts on this device."
+        session.isUsingRecoveryStore
+          ? "restart with local storage available to clear account data."
+          : "choose whether to keep this account’s sessions, posts, and contacts on this device."
       )
     }
     .sheet(
@@ -128,22 +138,39 @@ struct SettingsView: View {
   }
 
   private var relaysSection: some View {
-    LinkstrInsetSection(
-      title: "relays",
-      accessory: "\(connectedRelayCount) of \(session.configuredRelays.count) connected",
-      footer:
-        "enable at least one writable relay to create sessions, send posts, or publish account changes."
+    DisclosureGroup(isExpanded: $relaysExpanded) {
+      relayControls
+    } label: {
+      LinkstrSectionHeading(title: "relays", accessory: relaySummary)
+        .frame(minHeight: LinkstrTheme.minimumInteractiveDimension)
+    }
+    .tint(LinkstrTheme.accent)
+    .onChange(of: relaysExpanded) { _, expanded in
+      if !expanded { isEditingField = false }
+    }
+    .alert("restore default relays?", isPresented: $confirmingRelayReset) {
+      Button("restore defaults", role: .destructive) { session.restoreDefaultRelays() }
+      Button("cancel", role: .cancel) {}
+    } message: {
+      Text("this replaces your relay list and enables all default relays.")
+    }
+  }
+
+  private var relayControls: some View {
+    let relays = sortedRelays
+    return LinkstrInsetSection(
+      footer: "enable a writable relay to share links and publish changes."
     ) {
-      if sortedRelays.isEmpty {
+      if relays.isEmpty {
         Text("no relays configured yet.")
           .font(LinkstrTheme.font(.footnote))
           .foregroundStyle(LinkstrTheme.textSecondary)
       } else {
         VStack(spacing: 0) {
-          ForEach(Array(sortedRelays.enumerated()), id: \.element.url) { index, relay in
+          ForEach(Array(relays.enumerated()), id: \.element.url) { index, relay in
             relayRow(relay)
 
-            if index < sortedRelays.count - 1 {
+            if index < relays.count - 1 {
               LinkstrListRowDivider(leadingInset: 0)
             }
           }
@@ -179,7 +206,7 @@ struct SettingsView: View {
         .disabled(relayURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
 
         Button {
-          session.restoreDefaultRelays()
+          confirmingRelayReset = true
         } label: {
           LinkstrActionButtonLabel(title: "restore default relays", systemImage: "arrow.counterclockwise")
         }
@@ -199,36 +226,27 @@ struct SettingsView: View {
         relayDetails(relay)
           .frame(maxWidth: .infinity, alignment: .leading)
 
-        Toggle(
-          "enable relay",
-          isOn: Binding(
-            get: { relay.isEnabled },
-            set: { _ in session.toggleRelay(relay) }
+        HStack(spacing: LinkstrTheme.compactSpacing) {
+          Toggle(
+            "enable relay",
+            isOn: Binding(
+              get: { relay.isEnabled }, set: { _ in session.toggleRelay(relay) }
+            )
           )
-        )
-        .labelsVisibility(dynamicTypeSize.isAccessibilitySize ? .visible : .hidden)
-        .font(LinkstrTheme.font(.footnote))
-        .foregroundStyle(LinkstrTheme.textPrimary)
-        .toggleStyle(.switch)
-        .tint(LinkstrTheme.accent)
-        .accessibilityLabel("relay \(relay.url)")
-      }
+          .labelsVisibility(dynamicTypeSize.isAccessibilitySize ? .visible : .hidden)
+          .font(LinkstrTheme.font(.footnote))
+          .tint(LinkstrTheme.accent)
+          .accessibilityLabel("relay \(relay.url)")
 
-      HStack(alignment: .center, spacing: LinkstrTheme.rowSpacing) {
-        Spacer()
-
-        Button {
-          UIImpactFeedbackGenerator(style: .light).impactOccurred()
-          session.removeRelay(relay)
-        } label: {
-          Label("remove relay", systemImage: "minus.circle")
-            .font(LinkstrTheme.font(.caption, weight: .medium))
-            .frame(minHeight: LinkstrTheme.minimumInteractiveDimension)
-            .contentShape(Rectangle())
+          Menu {
+            Button("remove relay", systemImage: "minus.circle", role: .destructive) {
+              session.removeRelay(relay)
+            }
+          } label: {
+            Image(systemName: "ellipsis").linkstrToolbarIconLabel()
+          }
+          .accessibilityLabel("actions for \(relay.url)")
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(LinkstrTheme.destructive)
-        .accessibilityLabel("remove relay \(relay.url)")
       }
     }
     .padding(.vertical, LinkstrTheme.listRowVerticalPadding)
@@ -275,11 +293,12 @@ struct SettingsView: View {
 private extension SettingsView {
   var accountDeletionMessage: String {
     if isConfirmingAccountDeletion {
-      return "this removes this account’s contacts, sessions, posts, reactions, cached media, "
-        + "and local encryption keys from this device. you can still sign in with your secret key."
+      return "once a relay accepts the deletion request, linkstr logs you out and removes this account’s "
+        + "contacts, sessions, posts, reactions, cached media and encryption keys from this device. "
+        + "you can still sign in with your secret key."
     }
-    return "linkstr sends a deletion request to your relays. once a relay accepts it, "
-      + "linkstr clears this account’s data on this device and logs you out."
+    return "linkstr clears your public follow list before asking relays to delete your data. "
+      + "your follow list may stay empty even if deletion fails."
   }
 
   func confirmAccountDeletion() {

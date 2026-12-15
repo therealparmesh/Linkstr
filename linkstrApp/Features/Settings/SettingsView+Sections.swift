@@ -124,7 +124,12 @@ extension SettingsView {
           )
         }
         .linkstrDestructiveButton(prominent: true)
-        .disabled(isDeletingAccount)
+        .disabled(isDeletingAccount || session.isUsingRecoveryStore)
+        if session.isUsingRecoveryStore {
+          Text("restart with local storage available to delete your account or clear local data.")
+            .font(LinkstrTheme.font(.footnote))
+            .foregroundStyle(LinkstrTheme.amber)
+        }
       } else {
         Text("no account found. sign in with a secret key (nsec) or create one.")
           .font(LinkstrTheme.font(.footnote))
@@ -133,8 +138,15 @@ extension SettingsView {
     }
   }
 
-  var connectedRelayCount: Int {
-    session.connectedRelayCount(for: session.configuredRelays)
+  var relaySummary: String {
+    let enabled = session.configuredRelays.filter(\.isEnabled)
+    switch session.relayConnectivityState(for: enabled) {
+    case .online: return "\(enabled.count { session.relayStatus(for: $0) == .connected }) writable"
+    case .readOnly: return "read only"
+    case .connecting: return "connecting…"
+    case .offline: return "offline"
+    case .noEnabledRelays: return "none enabled"
+    }
   }
 
   func statusDotColor(for relay: RelayEntity) -> Color {

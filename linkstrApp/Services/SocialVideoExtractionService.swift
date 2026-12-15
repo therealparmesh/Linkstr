@@ -13,7 +13,7 @@ enum ExtractionState: Sendable {
 }
 
 enum SocialVideoTimingDefaults {
-  static let localDiscoveryBudget: Duration = .seconds(60)
+  static let localDiscoveryBudget: Duration = .seconds(30)
   static let requestTimeout: TimeInterval = 6
   static let webViewProbeTimeout: TimeInterval = 12
   static let candidateCollectionGracePeriod: TimeInterval = 1.5

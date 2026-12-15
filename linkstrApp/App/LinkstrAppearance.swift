@@ -51,6 +51,8 @@ enum LinkstrTheme {
   static let toolbarOpticalInset = (minimumInteractiveDimension - toolbarSymbolSize) / 2
   static let controlHorizontalPadding = screenHorizontalPadding - toolbarOpticalInset
   static let actionButtonMinHeight: CGFloat = 48
+  static let sessionAvatarSize: CGFloat = 50
+  static let sessionRowInset = sessionAvatarSize + rowSpacing
   static let contactAvatarSize: CGFloat = 48
   static let memberAvatarSize: CGFloat = 38
   static let searchClearButtonTextInset = minimumInteractiveDimension - fieldHorizontalPadding

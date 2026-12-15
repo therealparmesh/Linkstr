@@ -333,7 +333,7 @@ private struct SessionRowView: View {
     .padding(.vertical, LinkstrTheme.listBlockSpacing)
     .frame(minHeight: 86)
     .contentShape(Rectangle())
-    .overlay(alignment: .bottom) { LinkstrListRowDivider(leadingInset: 62) }
+    .overlay(alignment: .bottom) { LinkstrListRowDivider(leadingInset: LinkstrTheme.sessionRowInset) }
     .accessibilityElement(children: .combine)
   }
 
@@ -389,7 +389,7 @@ struct SessionAvatarCluster: View {
         }
       }
     }
-    .frame(width: 50, height: 50)
+    .frame(width: LinkstrTheme.sessionAvatarSize, height: LinkstrTheme.sessionAvatarSize)
     .accessibilityHidden(true)
   }
 

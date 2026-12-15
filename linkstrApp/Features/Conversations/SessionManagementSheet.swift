@@ -133,7 +133,7 @@ struct SessionManagementSheet: View {
                     .accessibilityAction(named: Text("copy public key")) { UIPasteboard.general.string = identity.npub }
 
                     if member.pubkey != currentMembers.last?.pubkey {
-                      LinkstrListRowDivider(leadingInset: 50)
+                      LinkstrListRowDivider(leadingInset: LinkstrTheme.memberAvatarSize + LinkstrTheme.rowSpacing)
                     }
                   }
                 }

@@ -119,6 +119,7 @@ struct LinkstrSearchField: View {
 }
 
 struct LinkstrInputAssistRow: View {
+  @ScaledMetric(relativeTo: .footnote) private var iconHeight: CGFloat = 13
   @Binding var text: String
   var isDisabled = false
   var onScan: (() -> Void)?
@@ -171,7 +172,9 @@ struct LinkstrInputAssistRow: View {
     Button(action: action) {
       HStack(spacing: LinkstrTheme.inputAssistIconSpacing) {
         Image(systemName: systemImage)
-          .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+          .resizable()
+          .scaledToFit()
+          .frame(height: iconHeight)
           .accessibilityHidden(true)
         Text(title)
       }

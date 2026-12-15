@@ -86,7 +86,7 @@ struct ShareSessionPickerSheet: View {
           .accessibilityAddTraits(selectedSessionID == sessionEntity.sessionID ? .isSelected : [])
 
           if sessionEntity.storageID != lastSessionID {
-            LinkstrListRowDivider(leadingInset: 50 + LinkstrTheme.rowSpacing)
+            LinkstrListRowDivider(leadingInset: LinkstrTheme.sessionRowInset)
           }
         }
       }

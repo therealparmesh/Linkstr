@@ -55,8 +55,9 @@ struct InlineVideoPlayer: View {
         Button {
           isShowingFullscreenPlayer = true
         } label: {
-          Image(systemName: "arrow.up.left.and.arrow.down.right")
-            .linkstrMediaOverlayIconLabel()
+          LinkstrToolbarIcon(symbol: "arrow.up.left.and.arrow.down.right")
+            .foregroundStyle(LinkstrTheme.textPrimary)
+            .background(.regularMaterial, in: Circle())
         }
         .accessibilityLabel("full screen")
         .padding(8)

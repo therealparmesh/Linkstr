@@ -128,7 +128,7 @@ struct NewSessionSheet: View {
                       )
 
                       if contact.id != lastContactID {
-                        LinkstrListRowDivider(leadingInset: 50)
+                        LinkstrListRowDivider(leadingInset: LinkstrTheme.memberAvatarSize + LinkstrTheme.rowSpacing)
                       }
                     }
                   }

@@ -29,7 +29,7 @@ struct AddedYouView: View {
       ])
   }
 
-  private var rows: [ContactPresentation] {
+  private var people: [ContactPresentation] {
     let index = Dictionary(
       contacts.map { ($0.targetPubkey, $0) }, uniquingKeysWith: { first, _ in first })
     return relationships.map { relationship in
@@ -44,6 +44,7 @@ struct AddedYouView: View {
   }
 
   var body: some View {
+    let rows = people
     let visibleRows = ContactPresentation.filtered(rows, query: query)
     let visiblePubkeys = visibleRows.map(\.pubkey)
     let hasSearch = !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -120,7 +121,9 @@ struct AddedYouView: View {
             }
             .padding(.vertical, LinkstrTheme.fieldVerticalPadding)
             .contentShape(Rectangle())
-            .overlay(alignment: .bottom) { LinkstrListRowDivider(leadingInset: 62) }
+            .overlay(alignment: .bottom) {
+              LinkstrListRowDivider(leadingInset: LinkstrTheme.contactAvatarSize + LinkstrTheme.rowSpacing)
+            }
             .contextMenu {
               Button("copy public key", systemImage: "doc.on.doc") {
                 UIPasteboard.general.string = row.identity.npub

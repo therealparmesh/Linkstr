@@ -101,19 +101,11 @@ private struct WatchPlaybackControls: View {
     }
   }
 
-  private func controlIcon(_ symbol: String) -> some View {
-    Image(systemName: symbol)
-      .resizable()
-      .scaledToFit()
-      .frame(width: LinkstrTheme.toolbarSymbolSize)
-      .linkstrToolbarIconLabel()
-  }
-
   private var playButton: some View {
     Button {
       player.toggleWatchPlayback()
     } label: {
-      controlIcon(isPlaying ? "pause.fill" : "play.fill")
+      LinkstrToolbarIcon(symbol: isPlaying ? "pause.fill" : "play.fill")
     }
     .accessibilityLabel(isPlaying ? "pause video" : "play video")
     .accessibilityValue(isBuffering ? "buffering" : "")
@@ -121,7 +113,8 @@ private struct WatchPlaybackControls: View {
 
   private var videoFitButton: some View {
     Button(action: toggleVideoFit) {
-      controlIcon(fitsEntireVideo ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left")
+      LinkstrToolbarIcon(
+        symbol: fitsEntireVideo ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left")
     }
     .accessibilityLabel(fitsEntireVideo ? "fill screen" : "fit entire video")
     .accessibilityHint(fitsEntireVideo ? "fill the viewer" : "show the full video above the post controls")
@@ -131,7 +124,7 @@ private struct WatchPlaybackControls: View {
     Button {
       player.isMuted.toggle()
     } label: {
-      controlIcon(isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+      LinkstrToolbarIcon(symbol: isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
     }
     .accessibilityLabel(isMuted ? "unmute video" : "mute video")
   }

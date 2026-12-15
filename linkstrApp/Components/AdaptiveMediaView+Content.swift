@@ -355,8 +355,7 @@ struct WatchPlaybackMenu: View {
       if let switchMode { Button(switchTitle, systemImage: switchIcon, action: switchMode) }
       if let fullScreen { Button("full screen", systemImage: "arrow.up.left.and.arrow.down.right", action: fullScreen) }
     } label: {
-      Image(systemName: "ellipsis")
-        .linkstrToolbarIconLabel()
+      LinkstrToolbarIcon(symbol: "ellipsis")
         .foregroundStyle(LinkstrTheme.textPrimary)
     }
     .accessibilityLabel("view options")

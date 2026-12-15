@@ -156,11 +156,19 @@ struct LinkstrActionButtonLabel: View {
 
   let title: String
   var systemImage: String?
+  @ScaledMetric(relativeTo: .subheadline) private var iconHeight: CGFloat = 15
 
   var body: some View {
     Group {
       if let systemImage {
-        Label(title, systemImage: systemImage)
+        HStack(spacing: LinkstrTheme.compactSpacing) {
+          Image(systemName: systemImage)
+            .resizable()
+            .scaledToFit()
+            .frame(height: iconHeight)
+            .accessibilityHidden(true)
+          Text(title)
+        }
       } else {
         Text(title)
       }
@@ -189,15 +197,13 @@ struct LinkstrBrowserButton: View {
 }
 
 struct LinkstrListRowDivider: View {
-  var leadingInset: CGFloat = 74
-  var trailingInset: CGFloat = 0
+  var leadingInset: CGFloat = 0
 
   var body: some View {
     Rectangle()
       .fill(LinkstrTheme.separator)
       .frame(height: 1)
       .padding(.leading, leadingInset)
-      .padding(.trailing, trailingInset)
   }
 }
 

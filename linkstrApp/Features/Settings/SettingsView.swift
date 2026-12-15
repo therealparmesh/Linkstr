@@ -5,10 +5,6 @@ struct LinkstrAdaptiveButtonRow<Content: View>: View {
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @ViewBuilder let content: Content
 
-  init(@ViewBuilder content: () -> Content) {
-    self.content = content()
-  }
-
   var body: some View {
     let layout =
       dynamicTypeSize >= .xLarge
@@ -171,7 +167,7 @@ struct SettingsView: View {
             relayRow(relay)
 
             if index < relays.count - 1 {
-              LinkstrListRowDivider(leadingInset: 0)
+              LinkstrListRowDivider()
             }
           }
         }
@@ -208,7 +204,7 @@ struct SettingsView: View {
         Button {
           confirmingRelayReset = true
         } label: {
-          LinkstrActionButtonLabel(title: "restore default relays", systemImage: "arrow.counterclockwise")
+          LinkstrActionButtonLabel(title: "restore defaults", systemImage: "arrow.counterclockwise")
         }
         .linkstrSecondaryButton()
       }
@@ -243,7 +239,7 @@ struct SettingsView: View {
               session.removeRelay(relay)
             }
           } label: {
-            Image(systemName: "ellipsis").linkstrToolbarIconLabel()
+            LinkstrToolbarIcon(symbol: "ellipsis")
           }
           .accessibilityLabel("actions for \(relay.url)")
         }

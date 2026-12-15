@@ -122,7 +122,9 @@ struct ContactsView: View {
                     ContactRowView(identity: row.identity)
                   }
                   .buttonStyle(.plain)
-                  .overlay(alignment: .bottom) { LinkstrListRowDivider(leadingInset: 62) }
+                  .overlay(alignment: .bottom) {
+                    LinkstrListRowDivider(leadingInset: LinkstrTheme.contactAvatarSize + LinkstrTheme.rowSpacing)
+                  }
                   .contextMenu {
                     Button("copy public key", systemImage: "doc.on.doc") {
                       UIPasteboard.general.string = row.identity.npub

@@ -279,7 +279,7 @@ extension PostDetailView {
             }
             Button("delete post", systemImage: "trash", role: .destructive, action: delete)
           } label: {
-            Image(systemName: "ellipsis").linkstrToolbarIconLabel()
+            LinkstrToolbarIcon(symbol: "ellipsis")
           }
           .accessibilityLabel("more post actions")
         }

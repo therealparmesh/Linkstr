@@ -178,7 +178,7 @@ extension SessionManagementSheet {
     .accessibilityLabel("add \(identity.displayName) to session")
 
     if !isLast {
-      LinkstrListRowDivider(leadingInset: 50)
+      LinkstrListRowDivider(leadingInset: LinkstrTheme.memberAvatarSize + LinkstrTheme.rowSpacing)
     }
   }
 

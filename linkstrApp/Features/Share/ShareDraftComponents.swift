@@ -217,6 +217,6 @@ struct LinkstrShareFooter: View {
     .padding(.vertical, editingDestination == nil ? LinkstrTheme.listRowVerticalPadding : 0)
     .linkstrReadableContent()
     .background(LinkstrTheme.background)
-    .overlay(alignment: .top) { LinkstrListRowDivider(leadingInset: 0) }
+    .overlay(alignment: .top) { LinkstrListRowDivider() }
   }
 }

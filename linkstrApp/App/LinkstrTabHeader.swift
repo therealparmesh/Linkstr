@@ -72,13 +72,7 @@ struct LinkstrHeaderButton: View {
 
   var body: some View {
     Button(action: action) {
-      Image(systemName: icon)
-        .font(.system(size: LinkstrTheme.toolbarSymbolSize, weight: .semibold))
-        .frame(
-          width: LinkstrTheme.toolbarSymbolSize, height: LinkstrTheme.toolbarSymbolSize,
-          alignment: icon == "chevron.backward" ? .leading : .center
-        )
-        .linkstrToolbarIconLabel()
+      LinkstrToolbarIcon(symbol: icon)
         .foregroundStyle(foreground)
         .opacity(isEnabled ? 1 : 0.45)
     }
@@ -231,16 +225,29 @@ extension View {
       .toolbarBackground(LinkstrTheme.chrome, for: .navigationBar)
       .toolbarColorScheme(.dark, for: .navigationBar)
   }
+}
 
-  func linkstrToolbarIconLabel() -> some View {
-    font(.system(size: LinkstrTheme.toolbarSymbolSize, weight: .semibold))
+struct LinkstrToolbarIcon: View {
+  let symbol: String
+
+  var body: some View {
+    let size = LinkstrTheme.toolbarSymbolSize
+    // Compensate for built-in SF Symbol margins without stretching the artwork or moving the hit target.
+    let optical: (extraHeight: CGFloat, offset: CGFloat) =
+      switch symbol {
+      case "square.and.pencil", "square.and.arrow.up", "square.and.arrow.down": (2, -1)
+      case "person.2", "person.badge.plus", "person.crop.circle.badge.plus": (1, 0.5)
+      case "speaker.slash.fill": (3, 0)
+      default: (0, 0)
+      }
+    Image(systemName: symbol)
+      .resizable()
+      .scaledToFit()
+      .frame(width: symbol == "ellipsis" ? size : nil, height: size + optical.extraHeight)
+      .offset(y: optical.offset)
+      .fontWeight(.semibold)
+      .frame(width: symbol == "chevron.backward" ? size : nil, alignment: .leading)
       .frame(width: LinkstrTheme.minimumInteractiveDimension, height: LinkstrTheme.minimumInteractiveDimension)
       .contentShape(Rectangle())
-  }
-
-  func linkstrMediaOverlayIconLabel() -> some View {
-    linkstrToolbarIconLabel()
-      .foregroundStyle(LinkstrTheme.textPrimary)
-      .background(.regularMaterial, in: Circle())
   }
 }

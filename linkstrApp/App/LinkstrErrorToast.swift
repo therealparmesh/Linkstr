@@ -8,12 +8,11 @@ private struct LinkstrErrorToast: View {
   var opensRelaySettings: Bool = false
 
   var body: some View {
-    HStack(alignment: .top, spacing: LinkstrTheme.buttonRowSpacing) {
+    HStack(alignment: .center, spacing: LinkstrTheme.buttonRowSpacing) {
       Image(systemName: isSuccess ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
         .font(LinkstrTheme.font(.subheadline, weight: .semibold))
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .foregroundStyle(isSuccess ? LinkstrTheme.statusSuccess : LinkstrTheme.amber)
-        .padding(.top, 1)
         .accessibilityHidden(true)
 
       VStack(alignment: .leading, spacing: LinkstrTheme.metaSpacing) {

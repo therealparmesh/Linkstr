@@ -59,7 +59,7 @@ extension AppSession {
       }
       try checkMutationContext(ownerPubkey: draft.ownerPubkey, sourceService: sourceService)
       guard try messageStore.message(storageID: storageID) != nil else { return false }
-      try persistReactionState(draft, eventID: reactionEventID)
+      guard try persistReactionState(draft, eventID: reactionEventID) else { return false }
       if shouldEnqueuePush, draft.payload.reactionActive == true {
         schedulePushEnqueue(
           PushEnqueueRequest(
@@ -125,16 +125,16 @@ extension AppSession {
     )
   }
 
-  func persistReactionState(_ draft: ReactionDraft, eventID: String) throws {
-    guard let isActive = draft.payload.reactionActive else { return }
+  private func persistReactionState(_ draft: ReactionDraft, eventID: String) throws -> Bool {
+    guard let isActive = draft.payload.reactionActive else { return false }
     let emoji = draft.payload.emoji?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    guard !emoji.isEmpty else { return }
+    guard !emoji.isEmpty else { return false }
     let sessionID = draft.payload.conversationID.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !sessionID.isEmpty else { return }
+    guard !sessionID.isEmpty else { return false }
     let postID = draft.payload.rootID.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !postID.isEmpty else { return }
+    guard !postID.isEmpty else { return false }
 
-    try messageStore.upsertReaction(
+    return try messageStore.upsertReaction(
       UpsertReactionParams(
         ownerPubkey: draft.ownerPubkey,
         sessionID: sessionID,

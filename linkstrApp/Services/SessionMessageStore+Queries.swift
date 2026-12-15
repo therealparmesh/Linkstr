@@ -74,9 +74,10 @@ extension SessionMessageStore {
     return try modelContext.fetch(descriptor).first
   }
 
-  func upsertReaction(_ params: UpsertReactionParams) throws {
+  /// Returns true when this event is current, including an echo received before publication completed.
+  func upsertReaction(_ params: UpsertReactionParams) throws -> Bool {
     let normalizedEmoji = params.emoji.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !normalizedEmoji.isEmpty else { return }
+    guard !normalizedEmoji.isEmpty else { return false }
     guard let normalizedSenderPubkey = NostrValueNormalizer.normalizedPubkeyHex(params.senderPubkey)
     else {
       throw NostrServiceError.invalidPubkey
@@ -99,13 +100,14 @@ extension SessionMessageStore {
           incomingEventID: normalizedEventID
         )
       else {
-        return
+        return existing.lastEventID == normalizedEventID && existing.updatedAt == params.updatedAt
+          && existing.isActive == params.isActive
       }
       existing.isActive = params.isActive
       existing.updatedAt = params.updatedAt
       existing.lastEventID = normalizedEventID
       try modelContext.save()
-      return
+      return true
     }
 
     let reaction = try SessionReactionEntity(
@@ -120,6 +122,7 @@ extension SessionMessageStore {
     )
     modelContext.insert(reaction)
     try modelContext.save()
+    return true
   }
 
   func rootPost(ownerPubkey: String, sessionID: String, rootID: String) throws

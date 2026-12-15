@@ -192,4 +192,44 @@ extension AppSessionMutationTests {
     return post
   }
 
+  func testReactionPushAllowsOwnEchoButSkipsSupersededPublication() async throws {
+    for superseded in [true, false] {
+      var release: CheckedContinuation<Void, Never>?
+      var timestamp: Int64 = 0
+      let started = expectation(description: "publishing reaction")
+      let pushed = expectation(description: "push for current reaction")
+      pushed.isInverted = superseded
+      let (session, container) = try makeSession(
+        disableNostrStartup: false, hasConnectedRelays: { true },
+        sendPayload: { payload, _ in
+          timestamp = payload.timestamp
+          await withCheckedContinuation {
+            release = $0
+            started.fulfill()
+          }
+          return SentPayloadReceipt(rumorEventID: "local", publishedEventIDs: [])
+        },
+        enqueuePushNotification: { _ in pushed.fulfill() }
+      )
+      try session.identityService.createNewIdentity()
+      let owner = try XCTUnwrap(session.identityService.pubkeyHex)
+      let post = try insertReactionTarget(container: container, owner: owner)
+      let publication = Task { await session.toggleReactionAwaitingRelay(emoji: "🔥", post: post) }
+      await fulfillment(of: [started], timeout: asyncExpectationTimeoutSeconds)
+      let synced = try SessionReactionEntity(
+        ownerPubkey: owner, sessionID: post.conversationID, postID: post.rootID, emoji: "🔥",
+        senderPubkey: owner, isActive: !superseded,
+        updatedAt: Date(timeIntervalSince1970: TimeInterval(timestamp + (superseded ? 1 : 0))),
+        eventID: superseded ? "remote" : "local"
+      )
+      container.mainContext.insert(synced)
+      try container.mainContext.save()
+      release?.resume()
+      let accepted = await publication.value
+
+      XCTAssertEqual(accepted, !superseded)
+      XCTAssertEqual(synced.isActive, !superseded)
+      await fulfillment(of: [pushed], timeout: superseded ? 0.1 : asyncExpectationTimeoutSeconds)
+    }
+  }
 }

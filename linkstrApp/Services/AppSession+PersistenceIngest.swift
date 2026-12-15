@@ -67,7 +67,7 @@ extension AppSession {
         return .ignored
       }
 
-      try messageStore.upsertReaction(
+      let isCurrent = try messageStore.upsertReaction(
         UpsertReactionParams(
           ownerPubkey: ownerPubkey,
           sessionID: validated.sessionID,
@@ -78,7 +78,7 @@ extension AppSession {
           updatedAt: incoming.createdAt,
           eventID: incoming.eventID
         ))
-      return .applied
+      return isCurrent ? .applied : .ignored
     } catch {
       reportIncomingPersistenceError(error)
       return .ignored
@@ -277,6 +277,7 @@ extension AppSession {
       url: params.normalizedURL,
       note: incoming.payload.note,
       timestamp: incoming.createdAt,
+      isArchived: existingSession.isArchived,
       readAt: shouldMarkReadOnInsert ? incoming.createdAt : nil,
       linkType: URLClassifier.classify(params.normalizedURL),
       publishedTransportEventIDs: params.transportEventIDs

@@ -140,6 +140,7 @@ struct PostDetailView: View {
     Group {
       if let post {
         watchPost(post)
+          .modifier(ReactionPeoplePresenter(insets: watchInsets) { reactionBreakdown })
           .environment(
             \.watchPanelBackground,
             reduceTransparency
@@ -192,6 +193,7 @@ struct PostDetailView: View {
 
   private var emojiPicker: some View {
     LinkstrEmojiPickerSheet(summaries: reactionSummaries, onPick: toggleReaction)
+      .modifier(ReactionPeoplePresenter { reactionBreakdown })
   }
 
   func watchDetails(_ post: SessionMessageEntity) -> some View {

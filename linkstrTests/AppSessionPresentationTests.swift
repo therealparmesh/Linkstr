@@ -125,6 +125,23 @@ final class AppSessionPresentationTests: XCTestCase {
     XCTAssertEqual(codes.first?.messageString, payload)
   }
 
+  func testReactionHoldCanPauseAndReverseWithoutDraggingBelowTheStartingEmoji() {
+    let hold = ReactionHold(emoji: "🔥")
+    hold.move(to: -3)
+    XCTAssertEqual(hold.speed, 0)
+
+    hold.move(to: -24)
+    let slow = hold.speed
+    XCTAssertGreaterThan(slow, 0)
+    hold.move(to: -160)
+    XCTAssertGreaterThan(hold.speed, slow)
+
+    hold.move(to: -90)
+    XCTAssertEqual(hold.speed, 0)
+    hold.move(to: -24)
+    XCTAssertLessThan(hold.speed, 0)
+  }
+
   func testReactionSummaryBadgeTextCapsAtTenPlus() {
     XCTAssertEqual(
       ReactionSummary(emoji: "🔥", count: 1, includesCurrentUser: false).badgeText,

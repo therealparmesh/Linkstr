@@ -34,7 +34,6 @@ struct WatchPostControls<Content: View>: View {
   @State private var headerHeight = LinkstrTheme.minimumInteractiveDimension
   @State private var contentHeight: CGFloat = .infinity
   @State private var detailsPosition = ScrollPosition(edge: .top)
-  @State private var opensAtReactions = true
 
   var body: some View {
     GeometryReader { proxy in
@@ -48,12 +47,7 @@ struct WatchPostControls<Content: View>: View {
             headerHeight = $0
           }
         detailsScrollView(availableHeight: max(1, min(proxy.size.height / 2, availableHeight - headerHeight)))
-        if !isExpanded {
-          HStack(spacing: 0) {
-            quickActions
-            if !summary.reactions.isEmpty { reactionDetailsButton }
-          }
-        }
+        if !isExpanded { WatchReactionActions(summary: summary) }
       }
       .padding(.bottom, playbackControlsHeight == 0 ? LinkstrTheme.metaSpacing : 0)
       .onGeometryChange(for: CGFloat.self) {
@@ -83,7 +77,7 @@ struct WatchPostControls<Content: View>: View {
 
   private func detailsScrollView(availableHeight: CGFloat) -> some View {
     ScrollView {
-      content(quickActions)
+      content(WatchReactionActions(summary: summary))
         .padding(.bottom, LinkstrTheme.compactSpacing)
         .onGeometryChange(for: CGFloat.self) {
           $0.size.height
@@ -91,15 +85,14 @@ struct WatchPostControls<Content: View>: View {
           contentHeight = $0
         }
     }
-    .scrollPosition($detailsPosition)
+    .scrollPosition($detailsPosition, anchor: .top)
     .scrollBounceBehavior(.basedOnSize)
-    .onChange(of: isExpanded, initial: true) { _, expanded in
-      guard expanded else { return }
-      if opensAtReactions {
-        detailsPosition.scrollTo(id: WatchReactionActions.anchor, anchor: .top)
-      } else {
-        detailsPosition.scrollTo(edge: .top)
-      }
+    .onAppear {
+      // Only the timeline's “view reactions” shortcut opens the panel expanded.
+      if isExpanded { detailsPosition.scrollTo(id: WatchReactionActions.anchor, anchor: .top) }
+    }
+    .onChange(of: isExpanded) { _, expanded in
+      if expanded { detailsPosition.scrollTo(edge: .top) }
     }
     .frame(height: isExpanded ? min(contentHeight, availableHeight) : 0)
     .clipped()
@@ -111,10 +104,9 @@ struct WatchPostControls<Content: View>: View {
     let preview = summary.note ?? (showsLinkPreview ? nil : summary.caption)
     let caption = isExpanded ? nil : preview.map { $0.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
     return Button {
-      opensAtReactions = false
       setExpanded(!isExpanded)
     } label: {
-      HStack(spacing: LinkstrTheme.rowSpacing) {
+      HStack(alignment: .firstTextBaseline, spacing: LinkstrTheme.rowSpacing) {
         VStack(alignment: .leading, spacing: LinkstrTheme.metaSpacing) {
           let layout =
             dynamicTypeSize.isAccessibilitySize
@@ -145,7 +137,7 @@ struct WatchPostControls<Content: View>: View {
       .padding(.trailing, LinkstrTheme.controlHorizontalPadding)
       .padding(.top, LinkstrTheme.rowSpacing)
       .padding(.bottom, LinkstrTheme.compactSpacing)
-      .frame(maxWidth: .infinity, minHeight: LinkstrTheme.minimumInteractiveDimension)
+      .frame(maxWidth: .infinity, minHeight: LinkstrTheme.minimumInteractiveDimension, alignment: .top)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
@@ -161,41 +153,6 @@ struct WatchPostControls<Content: View>: View {
     .accessibilityAction(.escape) { setExpanded(false) }
   }
 
-  private var reactionDetailsButton: some View {
-    Button(action: showReactions) {
-      Group {
-        if dynamicTypeSize.isAccessibilitySize {
-          Image(systemName: "person.2")
-            .font(LinkstrTheme.font(.body))
-            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        } else {
-          Text("who reacted")
-            .font(LinkstrTheme.font(.caption, weight: .medium))
-        }
-      }
-      .frame(minWidth: LinkstrTheme.minimumInteractiveDimension, minHeight: LinkstrTheme.minimumInteractiveDimension)
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .foregroundStyle(LinkstrTheme.accent)
-    .fixedSize()
-    .padding(.trailing, LinkstrTheme.screenHorizontalPadding)
-    .accessibilityLabel("who reacted")
-  }
-
-  private var quickActions: WatchReactionActions {
-    WatchReactionActions(summary: summary, showReactions: showReactions)
-  }
-
-  private func showReactions() {
-    opensAtReactions = true
-    if isExpanded {
-      detailsPosition.scrollTo(id: WatchReactionActions.anchor, anchor: .top)
-    } else {
-      setExpanded(true)
-    }
-  }
-
   private func setExpanded(_ expanded: Bool) {
     withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
       summary.expanded = expanded
@@ -206,7 +163,6 @@ struct WatchPostControls<Content: View>: View {
 struct WatchReactionActions: View {
   static let anchor = "post reactions"
   let summary: WatchPostSummary
-  let showReactions: () -> Void
 
   var body: some View {
     ViewThatFits(in: .horizontal) {
@@ -236,8 +192,7 @@ struct WatchReactionActions: View {
       summaries: summary.reactions,
       mode: .watch,
       onToggleEmoji: summary.toggleReaction,
-      showsSuggestions: showsSuggestions,
-      onShowBreakdown: showReactions
+      showsSuggestions: showsSuggestions
     )
   }
 

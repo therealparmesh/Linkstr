@@ -287,6 +287,7 @@ extension PostDetailView {
       .padding(.leading, LinkstrTheme.screenHorizontalPadding)
       .padding(.trailing, canDelete ? LinkstrTheme.controlHorizontalPadding : LinkstrTheme.screenHorizontalPadding)
       reactions
+        .id(WatchReactionActions.anchor)
       let participants = reactionBreakdown
       Group {
         if participants.isEmpty {
@@ -295,10 +296,6 @@ extension PostDetailView {
             .foregroundStyle(LinkstrTheme.textSecondary)
         } else {
           VStack(alignment: .leading, spacing: LinkstrTheme.metaSpacing) {
-            Text("who reacted")
-              .font(LinkstrTheme.font(.caption, weight: .semibold))
-              .foregroundStyle(LinkstrTheme.textSecondary)
-              .accessibilityAddTraits(.isHeader)
             ForEach(participants) { person in
               Text("\(person.displayName)  \(person.emojis.joined(separator: " "))")
                 .font(LinkstrTheme.font(.footnote))
@@ -308,7 +305,6 @@ extension PostDetailView {
         }
       }
       .padding(.horizontal, LinkstrTheme.screenHorizontalPadding)
-      .id(WatchReactionActions.anchor)
     }
     .scrollTargetLayout()
     .foregroundStyle(LinkstrTheme.textPrimary)

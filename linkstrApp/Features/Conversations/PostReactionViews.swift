@@ -58,7 +58,7 @@ struct LinkstrReactionRow: View {
   var mode: Mode = .interactive
   let onToggleEmoji: ((String) -> Void)?
   var showsSuggestions = true
-  var onShowBreakdown: (() -> Void)?
+  @Environment(\.reactionParticipants) private var reactionParticipants
 
   private let quickEmojis = ["❤️", "👀"]
   private let readOnlyMaxEmojiCount = 10
@@ -125,23 +125,25 @@ struct LinkstrReactionRow: View {
         "\(summary.count) \(summary.emoji) reaction\(summary.count == 1 ? "" : "s")")
   }
 
+  private func announceReactionPeople(_ emoji: String) {
+    let names = reactionParticipants.filter { $0.emojis.contains(emoji) }.map(\.displayName)
+    guard !names.isEmpty else { return }
+    AccessibilityNotification.Announcement(names.formatted(.list(type: .and))).post()
+  }
+
   private func summaryChip(_ summary: ReactionSummary) -> some View {
     Button {
-      if let onToggleEmoji { onToggleEmoji(summary.emoji) } else { onShowBreakdown?() }
+      if let onToggleEmoji { onToggleEmoji(summary.emoji) } else { announceReactionPeople(summary.emoji) }
     } label: {
-      quickEmojiButtonLabel(emoji: summary.emoji, summary: summary)
+      ReactionChipLabel(emoji: summary.emoji, count: String(summary.count))
     }
-    .buttonStyle(.plain)
-    .accessibilityLabel(
-      "\(summary.emoji), \(summary.count) reaction\(summary.count == 1 ? "" : "s")"
-    )
+    .buttonStyle(ReactionButtonStyle(summary: summary, compact: mode == .watch))
+    .accessibilityLabel("\(summary.emoji), \(summary.count) reaction\(summary.count == 1 ? "" : "s")")
     .accessibilityValue(summary.includesCurrentUser ? "you reacted" : "")
-    .accessibilityHint(
-      onToggleEmoji == nil ? "view people who reacted" : "add or remove your reaction"
-    )
+    .accessibilityHint(onToggleEmoji == nil ? "hear who reacted" : "add or remove your reaction")
     .accessibilityActions {
-      if let onShowBreakdown {
-        Button("view people who reacted", action: onShowBreakdown)
+      if onToggleEmoji != nil {
+        Button("hear who reacted with \(summary.emoji)") { announceReactionPeople(summary.emoji) }
       }
     }
   }
@@ -150,19 +152,201 @@ struct LinkstrReactionRow: View {
     Button {
       onToggleEmoji?(emoji)
     } label: {
-      quickEmojiButtonLabel(emoji: emoji, summary: nil)
+      ReactionChipLabel(emoji: emoji, count: nil)
+        .linkstrReactionChip(compact: mode == .watch)
     }
     .buttonStyle(.plain)
     .accessibilityLabel("react with \(emoji)")
   }
+}
 
-  private func quickEmojiButtonLabel(
-    emoji: String,
-    summary: ReactionSummary?
-  ) -> some View {
-    ReactionChipLabel(emoji: emoji, count: summary.map { String($0.count) })
+extension EnvironmentValues {
+  @Entry fileprivate var reactionParticipants: [ReactionParticipantBreakdown] = []
+}
+
+private struct ReactionButtonStyle: PrimitiveButtonStyle {
+  let summary: ReactionSummary
+  let compact: Bool
+  @GestureState private var hold: ReactionHold?
+
+  func makeBody(configuration: Configuration) -> some View {
+    // Track the touch past recognition so release and cancellation both clear the preview.
+    let press = LongPressGesture()
+      .sequenced(before: DragGesture(minimumDistance: 0))
+      .updating($hold) { phase, hold, _ in
+        guard case .second(true, let drag) = phase else { return }
+        if hold == nil { hold = ReactionHold(emoji: summary.emoji) }
+        if let drag { hold?.move(to: drag.translation.height) }
+      }
+
+    configuration.label
       .linkstrReactionChip(
-        isSelected: summary?.includesCurrentUser == true, compact: mode == .watch)
+        isSelected: summary.includesCurrentUser, compact: compact, hold: hold
+      )
+      .gesture(
+        TapGesture().exclusively(before: press)
+          .onEnded { if case .first = $0 { configuration.trigger() } }
+      )
+      .sensoryFeedback(.impact(weight: .light), trigger: hold != nil) { _, held in held }
+  }
+}
+
+// Only the list tracks finger movement. Resolving participant names stays off the drag path.
+@Observable
+final class ReactionHold {
+  let emoji: String
+  private(set) var speed: CGFloat = 0
+  private var neutral: CGFloat = 0
+
+  init(emoji: String) {
+    self.emoji = emoji
+  }
+
+  func move(to translation: CGFloat) {
+    // Let the neutral point follow long drags so reversing never requires going past the screen edge.
+    let deadZone: CGFloat = 8
+    let distance = min(72, max(-72, neutral - translation))
+    neutral = translation + distance
+    speed = (distance < 0 ? -1 : 1) * max(0, abs(distance) - deadZone) * 8
+  }
+}
+
+private struct HeldReaction: PreferenceKey {
+  let gesture: ReactionHold
+  let bounds: Anchor<CGRect>
+
+  static let defaultValue: HeldReaction? = nil
+
+  static func reduce(value: inout HeldReaction?, nextValue: () -> HeldReaction?) {
+    value = value ?? nextValue()
+  }
+}
+
+struct ReactionPeoplePresenter: ViewModifier {
+  var insets = EdgeInsets()
+  let participants: () -> [ReactionParticipantBreakdown]
+
+  @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+
+  func body(content: Content) -> some View {
+    content
+      .environment(\.reactionParticipants, voiceOverEnabled ? participants() : [])
+      .overlayPreferenceValue(HeldReaction.self) { held in
+        if let held {
+          ReactionPeopleDialog(
+            held: held, insets: insets, people: participants().filter { $0.emojis.contains(held.gesture.emoji) }
+          )
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
+        }
+      }
+  }
+}
+
+private struct ReactionPeopleDialog: View {
+  let held: HeldReaction
+  let insets: EdgeInsets
+  let people: [ReactionParticipantBreakdown]
+  @State private var namesHeight: CGFloat = .infinity
+  @State private var viewportHeight: CGFloat = 0
+  @State private var offset: CGFloat = 0
+
+  private var limit: CGFloat {
+    // Ignore fractional layout rounding when the last line already fits.
+    let overflow = namesHeight - viewportHeight
+    return overflow.isFinite && overflow > 1 ? overflow : 0
+  }
+
+  var body: some View {
+    ZStack {
+      GeometryReader { proxy in
+        Path { path in
+          path.addRect(CGRect(origin: .zero, size: proxy.size))
+          path.addPath(Capsule().path(in: proxy[held.bounds]))
+        }
+        .fill(.black.opacity(0.55), style: FillStyle(eoFill: true))
+      }
+      .ignoresSafeArea()
+
+      GeometryReader { proxy in
+        let chip = proxy[held.bounds]
+        let center = proxy.size.height / 2
+        let above = chip.midY >= center
+        let room = above ? chip.minY : proxy.size.height - chip.maxY
+        // Stay centered unless the card would cover the held reaction.
+        card
+          .padding(LinkstrTheme.screenHorizontalPadding)
+          .visualEffect { content, geometry in
+            let overlap = max(0, center + geometry.size.height / 2 - room)
+            return content.offset(y: above ? -overlap : overlap)
+          }
+          .frame(maxHeight: max(0, room))
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+      }
+      .padding(insets)
+    }
+  }
+
+  private var card: some View {
+    VStack(alignment: .leading, spacing: LinkstrTheme.compactSpacing) {
+      HStack {
+        Text("\(held.gesture.emoji)  \(people.count)")
+          .font(LinkstrTheme.font(.headline, weight: .semibold))
+          .lineLimit(1)
+          .layoutPriority(1)
+        if limit > 0 {
+          Spacer()
+          ViewThatFits(in: .horizontal) {
+            Text("slide to scroll").fixedSize()
+            Image(systemName: "arrow.up.and.down")
+          }
+          .font(LinkstrTheme.font(.caption))
+          .foregroundStyle(LinkstrTheme.textSecondary)
+        }
+      }
+      names
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGFloat.self) {
+          $0.size.height
+        } action: {
+          namesHeight = $0
+        }
+        .offset(y: -offset)
+        .frame(minHeight: 0, maxHeight: min(namesHeight, 320), alignment: .top)
+        .clipped()
+        .onGeometryChange(for: CGFloat.self) {
+          $0.size.height
+        } action: {
+          viewportHeight = $0
+        }
+        .onChange(of: limit) { _, limit in offset = min(offset, limit) }
+        .background { autoScroll }
+    }
+    .foregroundStyle(LinkstrTheme.textPrimary)
+    .padding(LinkstrTheme.panelPadding)
+    .frame(maxWidth: 300)
+    .linkstrCardSurface()
+  }
+
+  @ViewBuilder private var autoScroll: some View {
+    let speed = held.gesture.speed
+    if (speed > 0 && offset < limit) || (speed < 0 && offset > 0) {
+      TimelineView(.animation) { frame in
+        Color.clear.onChange(of: frame.date) { previous, now in
+          offset = min(limit, max(0, offset + speed * now.timeIntervalSince(previous)))
+        }
+      }
+    }
+  }
+
+  private var names: some View {
+    VStack(alignment: .leading, spacing: LinkstrTheme.buttonRowSpacing) {
+      ForEach(people) { person in
+        Text(person.displayName)
+          .font(LinkstrTheme.font(.body))
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
   }
 }
 
@@ -187,7 +371,7 @@ private struct ReactionChipLabel: View {
 }
 
 extension View {
-  func linkstrReactionChip(isSelected: Bool = false, compact: Bool) -> some View {
+  func linkstrReactionChip(isSelected: Bool = false, compact: Bool, hold: ReactionHold? = nil) -> some View {
     padding(.horizontal, compact ? LinkstrTheme.tightSpacing : 10)
       .padding(.vertical, LinkstrTheme.metaSpacing)
       .frame(
@@ -205,6 +389,9 @@ extension View {
         if isSelected || !compact {
           Capsule().strokeBorder(isSelected ? LinkstrTheme.accent : LinkstrTheme.separator, lineWidth: 1)
         }
+      }
+      .anchorPreference(key: HeldReaction.self, value: .bounds) { bounds in
+        hold.map { HeldReaction(gesture: $0, bounds: bounds) }
       }
       .frame(minHeight: LinkstrTheme.minimumInteractiveDimension)
       .contentShape(Rectangle())

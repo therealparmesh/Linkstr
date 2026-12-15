@@ -1,6 +1,6 @@
 # linkstr support
 
-_Last updated: December 12, 2026_
+_Last updated: December 14, 2026_
 
 linkstr is a private link-sharing app built on [Nostr](https://nostr.com). You create or join private sessions, share links inside those sessions, and react with emoji. This page explains how to use the app.
 
@@ -12,7 +12,7 @@ linkstr is a private link-sharing app built on [Nostr](https://nostr.com). You c
 
 1. Open linkstr.
 2. Choose **create account** for a new account, import an existing secret key (`nsec`), or choose **restore backup** for a saved linkstr file.
-3. If you create a new account, copy the displayed `nsec` and store it somewhere safe. The copied key expires from the clipboard after one minute.
+3. If you create a new account, copy the displayed `nsec` and store it somewhere safe. The app masks the key while inactive. The copied key expires from the clipboard after one minute.
 4. Optionally set a public profile name.
 
 Your active account is stored in the device keychain. If you use iCloud Keychain, iOS may also sync that keychain item across your devices.
@@ -23,11 +23,11 @@ Search filters your saved contacts and works offline. If nothing matches, use **
 
 1. Open **contacts**.
 2. Tap **add contact** in the top-right corner, or in the empty list if you have no contacts.
-3. Paste an `npub` or scan a QR code.
-4. Optionally save a private alias.
+3. Paste an `npub`, a Nostr link containing one, or a hex public key. You can also scan an `npub` QR code. Check the preview before adding someone.
+4. Optionally save a private alias. You can’t add your own key. Adding a contact follows them publicly on Nostr. Only you see your alias.
 5. Tap the top-right add icon, then confirm **add contact**.
 
-Adding the same contact through this form updates the saved alias instead of creating a duplicate. The top-right button changes to **save contact**, and confirmation says whether the alias will be saved or cleared. To edit an alias later, tap the contact row. Identity rows use compact public-key labels; the full key appears in contact detail’s **public key (npub)** section. Long-press a contact or session-member row to copy its full public key. In contact detail, you can also long-press the full key text to select and copy it.
+For an existing contact, the form fills in your saved alias. The top-right button changes to **save contact**, and confirmation says whether the alias will be saved or cleared. To edit an alias later, tap the contact row. Identity rows use compact public-key labels; the full key appears in contact detail’s **public key (npub)** section. Long-press a contact or session-member row to copy its full public key. In contact detail, you can also long-press the full key text to select and copy it.
 
 Contacts keep their last fetched public Nostr name on this device, so names remain available after reopening or offline. Names refresh from relays when available; your private alias always takes priority.
 
@@ -36,7 +36,7 @@ The bottom footer shows validation and relay status only. The keyboard return ke
 ### See who added you
 
 1. Open **contacts**.
-2. Tap **added you** below search.
+2. Tap **added you** near the top of the list.
 3. Tap the add-contact button beside someone, then confirm. People already in your contacts show a checkmark.
 
 Long-press a row to **copy public key**. Tap the back arrow to return to contacts. To add someone by public key, use **add contact** on the contacts screen.
@@ -59,41 +59,43 @@ The bottom footer shows validation and relay status only. The keyboard return ke
 
 ### Use the You tab
 
-The **you** tab shows your public key (`npub`), QR code, and published profile name. The full public key is shown below the QR code. This public key and the secret key revealed in settings are left-aligned and wrap without truncation or added hyphens. You can copy or share your public key. Tap **edit profile** to change the name other Nostr apps see. Tap **settings** below the public key. Avatars use the same initials at every size: the first and last initials of your saved nickname or the profile name, or the first two characters of a single name. Without either, they show a person icon with a shortened npub beside it.
+The **you** tab shows your public key (`npub`), QR code, and published profile name. The full public key is shown below the QR code. This public key and the secret key revealed in settings are left-aligned and wrap without truncation or added hyphens. You can copy or share your public key. Tap **edit profile** to change the name other Nostr apps see. Tap the gear at the top right to open **settings**. Avatars use the same initials at every size: the first and last initials of your saved nickname or the profile name, or the first two characters of a single name. Without either, they show a person icon with a shortened npub beside it.
 
-Submit profile name changes with the keyboard return key or the top-right **save profile name** control. To remove the name, clear its text and confirm with **clear profile name**. Validation and save progress appear in the bottom footer.
+Submit profile name changes with the keyboard return key or the top-right **save profile name** control. To remove the name, clear its text and confirm with **clear profile name**. Validation and save progress appear below the form. If another device updates your profile while linkstr reconnects, review the name before saving again.
 
 ### Watch posts in a session
 
 Open a session to see all its posts. Tap a post to open the viewer, then swipe up for the next older post or down for the previous newer one. **back to posts** or a right swipe from the left edge returns to the post list at the scroll position you left. The video icon in the post list opens **open post viewer**, starting at the newest unread post from another member, or the newest post when none are unread. Native video is centered in the viewer and preserves the full frame without cropping; tap **fit entire video** at the right of the playback bar with details collapsed to see the full frame above the controls. Choose **fill screen** to return to the immersive layout. Tap the rightmost ellipsis and choose **full screen** to watch without post details. This also gives the video more space at larger text sizes. The app uses portrait on iPhone, with upside-down portrait where the device supports it. iPad also supports landscape. Official video players fit between the post header and the post controls while keeping their aspect ratio. Use **open in browser** to open the original link.
 
-Use vertical swipes, including VoiceOver scroll actions, to move between posts. **mark all as read** is available beside the post count in the session list.
+Use vertical swipes, including VoiceOver scroll actions, to move between posts. When a session has unread posts, **mark all as read** appears beside the post count.
 
 In the default local-video layout, the caption and reactions overlap the bottom of the video. Use **fit entire video** with details collapsed, or open the system player, when you need to see subtitles or content at the edges. Official players fit above the collapsed caption and reactions. Expanding details covers part of either type of video until you close them. Providers may also display their own captions and controls inside an embed. Tapping a web link there opens its destination outside the viewer.
 
 Open **view options** in the toolbar to switch players when both are available. Linkstr tries local extraction first on supported links. While the video is getting ready, use that menu to choose the official embed or open the link in your browser. If the player stalls or fails, tap **refresh post** in the toolbar. Embed-only posts reopen the official player automatically. For links that support both modes, you can choose **use official embed** again after refreshing. Shared links have a **refresh playback** toolbar button for media and an **open in browser** action below the post information.
 
-The post overlay shows who shared the post and when. The collapsed caption shows their note first, otherwise the available description or title. Tap the caption row for the full description, note, original URL, and post actions. Tap the author row or chevron again to close details. In the top-right toolbar, choose **refresh post** to clear cached playback, retry the media with local extraction first, and refresh the preview. Tap **share link** next to the ellipsis to open the share sheet. **Save video** appears to the left of refresh when a downloadable video is available. The expanded-details menu contains author-only note editing and deletion. Long-press your own note to edit it. Regular links show their text in the preview card. Expanded details reserve space above the panel for that card. When the remaining area is too short, the card hides while its text remains in the details and the toolbar still offers **open in browser**; collapsing the panel restores the preview. Long cards and embedded posts scroll within their own area. Swipe on the viewer background to move between posts.
+The post overlay shows who shared the post and when. The collapsed caption shows their note first, otherwise the available description or title. Tap the caption row for the full description, note, original URL, and post actions. Tap the author row or chevron again to close details. In the top-right toolbar, choose **refresh post** to clear cached playback, retry the media with local extraction first, and refresh the preview. Tap **share link** next to the ellipsis to open the share sheet. **Save video** appears to the left of refresh when a downloadable video is available. The expanded-details menu contains author-only note editing and deletion. Long-press your own note to edit it. Regular link previews sit in the center of the available space, with or without a thumbnail. Expanding details moves the title or post text into the panel. The preview keeps the source and browser button. When the remaining area is too short, the card hides while its text remains in the details and the toolbar still offers **open in browser**; collapsing the panel restores the preview. Long cards and embedded posts scroll within their own area. Swipe on the viewer background to move between posts.
 
-Tap an existing emoji to add or remove your reaction. ❤️ and 👀 suggestions follow the actual reactions, without duplicating emoji that already have a count. When the row fills, swipe horizontally through the used emoji. The picker stays at the right edge. The smiley with a plus opens the emoji picker, and share stays available. Expand the caption to see the reaction breakdown. Each person appears beside their emoji. Long lists, notes, and descriptions scroll inside the panel while the collapse and playback controls stay reachable. In the emoji picker, search and tap a result to react. The keyboard’s Search key hides the keyboard without clearing your results.
+Tap an existing emoji to add or remove your reaction. ❤️ and 👀 suggestions follow the actual reactions, without duplicating emoji that already have a count. When the row fills, swipe horizontally through the used emoji. Tap the smiley with a plus to open the emoji picker. Tap **who reacted** beside it to jump to the names and emoji. At larger accessibility text sizes, tap the people icon. Long lists, notes, and descriptions scroll inside the panel while the collapse and playback controls stay reachable. In the emoji picker, search and tap a result to react. The keyboard’s Search key hides the keyboard without clearing your results.
 
 ### Share a link
 
 1. Open a session.
-2. Tap the square-and-pencil **new post** button, or **new post** in the empty list.
+2. Tap the square-and-pencil **share a link** button, or **share a link** in the empty list.
 3. Paste a link.
 4. Add a note if you like.
-5. Tap **done** if you are editing, then **share to session**.
+5. Check the session and recipients, then tap **share to session** or the paper plane above the keyboard.
+
+If someone joins between tapping share and sending the link, your draft stays open. Check the updated recipients and tap **share to session** again. Anyone who left is excluded automatically.
 
 Regular web links are valid posts. HTTPS links to MP4, MOV, or M4V files can play directly. Playback and saving depend on the provider, link, and video format. Below the link, a small preview identifies the source. It also indicates how linkstr will try to play supported media. Tap **clear** to remove the link and keep your note.
 
 You can also paste a shared linkstr post link into the link field, or share it back into linkstr through the iOS share sheet. The new post uses the original web URL. If the share extension can’t find a web link, it tells you what to share instead.
 
-Choose a session or create one. If you only have one available session, it’s already selected. Check the destination and note before sending.
+When sharing from another app, tap the destination to choose a session or use the plus in the picker to create one. A single eligible session is preselected. The selected session shows everyone who will receive the link. **only you** means you’re saving the link for yourself.
 
 If you share from another app while signed out, finish signing in with linkstr still open. The composer then opens with the shared link and any note.
 
-While editing, tap **done** above the docked keyboard to return to the share button. The footer shows relay status or errors next to the share button. The keyboard return key on the link field advances into the note field.
+While editing, the bar above the keyboard keeps the session name and any link error visible. Tap the keyboard icon to finish editing. The keyboard return key on the link field advances into the note field.
 
 If the selected session becomes unavailable while sharing from another app, linkstr keeps your draft and disables sharing. If another active session is available, tap **choose a session** to select it. Otherwise, the recipient section explains that you need to create a session before sharing. Linkstr does not automatically switch to a different session.
 
@@ -103,7 +105,7 @@ If the selected session becomes unavailable while sharing from another app, link
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | React to a post                | Tap a suggested or existing emoji on the post, or tap the smiley with a plus to choose another emoji.                                                                                                                       |
 | Remove a reaction              | Tap your selected emoji again, either on the post or in the picker.                                                                                                                                                         |
-| Share into linkstr             | Use the iOS share sheet from another app, choose linkstr, then **new post**. linkstr opens with the link prefilled, an optional note, and a separate searchable picker of active sessions.                                  |
+| Share into linkstr             | Use the iOS share sheet from another app, choose linkstr, then **share a link**. linkstr opens with the link prefilled, an optional note, and a separate searchable picker of active sessions.                              |
 | Save shared video              | Use the iOS share sheet from another app, choose linkstr, then choose **save video**. linkstr prepares supported video and lets you choose Photos or Files. If preparation fails, use **try again** or **open in browser**. |
 | Share a deep link              | Tap the share button in the post’s top toolbar. The recipient opens the original link in linkstr.                                                                                                                           |
 | Edit your own note             | Open **more** on a link you shared, then choose **edit note** or **add a note**. Clear the text, then confirm with **remove note** to remove it.                                                                            |
@@ -115,17 +117,17 @@ If the selected session becomes unavailable while sharing from another app, link
 | Add or remove members          | Open **manage session**. Expand **choose from contacts** to add someone, or use the remove button beside a member. Confirm the change, then save.                                                                           |
 | Copy a member's public key     | Open **manage session** or **view members**, then long-press the member's row and choose **copy public key**.                                                                                                               |
 
-Only the session creator can rename sessions, delete them, or change session membership. You can edit your own notes while you’re an active member. Edits keep the original post and its reactions in place.
+Only the session creator can rename sessions, delete them, or change session membership. You can edit your own notes while you’re an active member. Edits keep the original post and its reactions in place. If a note changes on another device while you type, choose **use updated note** or **keep my draft**. Keeping your draft leaves it open for review until you save.
 
 ### Relay settings
 
-Open **you**, tap **settings**, and find **relays**.
+Open **you**, tap **settings**, and expand **relays** to check whether you can publish.
 
 - If you have not changed relays, linkstr uses the current default relay set.
 - You can add your own relay URLs.
 - Enabled relays can be toggled on or off.
-- Relay rows can be removed.
-- **restore default relays** puts you back on the current default relay set.
+- Open the menu beside a relay to remove it.
+- Tap **restore default relays** and confirm to replace your list with the current defaults.
 - In-app notices appear below the open screen or sheet’s header. Success notices clear automatically. Tap a relay connection alert to open relay settings.
 
 ---
@@ -201,7 +203,7 @@ linkstr uses an APNs push service for iOS notifications. That service stores you
 
 Reaction notifications can include the emoji. Alerts exclude notes and post text. Tapping a new-post or reaction alert opens the session's posts list without starting a video. Reaction alerts scroll to the reacted-to post once it arrives; older alerts without a target post ID simply open the list. If you start scrolling yourself, linkstr cancels any pending jump. This replaces the current screen even if you already have a post open. Missing or deleted target posts leave you in the list. Old push notifications are not replayed during historical restore.
 
-Opening a post clears its delivered new-post and reaction alerts from Notification Center, including when you open it manually. Alerts for other posts and older reactions without a target post ID stay there. Opening just the app or session list does not clear them. **mark all as read**, available beside the post count in the session list, marks the session’s saved incoming posts and clears their matching delivered alerts. It works offline, does not open or play posts, and leaves later arrivals unread.
+Opening a post clears its delivered new-post and reaction alerts from Notification Center, including when you open it manually. Alerts for other posts and older reactions without a target post ID stay there. Opening just the app or session list does not clear them. **mark all as read** in the post list marks the session’s saved incoming posts and clears their matching delivered alerts. It works offline, does not open or play posts, and leaves later arrivals unread.
 
 Archive updates send each saved archive/unarchive choice and clear filtering for deleted sessions. Restoring a session without its preference does not send an assumed unarchive. Sessions omitted from an update stay unchanged on the server, which retains only archived IDs for notification filtering.
 
@@ -218,9 +220,7 @@ Yes. Your `nsec` is a Nostr secret key, not a linkstr-only credential.
 
 ### What happens if I delete my account?
 
-Deleting the account is relay-gated. linkstr only finishes the delete flow when it can reach a writable relay and get relay acceptance for the account-removal events.
-
-When that succeeds, linkstr clears your local data on this device, logs you out, publishes an empty follow list, and sends a Nostr vanish request to your enabled relays.
+Deleting the account requires persistent local storage and a writable relay. linkstr first publishes an empty public follow list, then sends a Nostr vanish request to your enabled relays. If the request fails, you stay signed in and your follow list may already be empty. After a relay accepts the request, linkstr logs you out and clears this account’s local data.
 
 Deleting the account does not invalidate the `nsec` itself. If you still have that key, you can sign in again later.
 
@@ -232,11 +232,11 @@ Yes. If you created the session, open **manage session** from the post list, edi
 
 Yes. Open **manage session** or **view members** from the post list and choose **archive session** or **unarchive session**.
 
-Archive changes whether the session appears in the active or archived list. This private choice syncs across linkstr devices using the same account. It does not delete the session or its posts.
+Save or discard pending edits first. Archiving moves the session to the archived list and pauses push notifications once synced. This private choice syncs across linkstr devices using the same account. It does not delete the session or its posts.
 
 ### What happens when I add or remove a member?
 
-The member list shows your draft changes. Adding or removing someone requires confirmation, then the top-right save button publishes the updated member list. Canceling the sheet discards those changes. Adding a member does not change your contacts. That person can receive content sent after they become an active member. Older posts are not retroactively shared with them.
+The member list shows the creator and your pending changes. If another device changes the session, review the updated name and members before saving again. Adding or removing someone requires confirmation, then the top-right save button publishes the updated member list. Canceling the sheet discards those changes. Adding a member does not change your contacts. That person can receive content sent after they become an active member. Older posts are not retroactively shared with them.
 
 Removing someone publishes another full snapshot. They stop receiving future posts and reactions, but anything they already received remains theirs.
 
@@ -301,7 +301,7 @@ In the device keychain, with iOS-controlled protection. Simulator fallback stora
 
 Restoring an encrypted database through an iOS system backup also requires its original per-account encryption key, not just the `nsec`. A linkstr backup file can be restored without the source device’s local key. If the key is temporarily unavailable, linkstr keeps the encrypted fields and can read them again when the original key becomes available. It does not generate a replacement key for existing encrypted data or while the persistent store cannot be opened.
 
-If linkstr starts in temporary recovery mode, retry startup successfully before clearing local account data. The app cannot safely remove account data or its encryption key while the persistent store is unavailable.
+In temporary mode, local changes can disappear when you quit. Anything you send to relays can still reach other people. You can log out, but you need to restart with local storage available before you can clear account data or delete the account.
 
 ### How do backup and restore work?
 

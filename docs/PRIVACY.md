@@ -1,6 +1,6 @@
 # privacy policy
 
-Last updated: December 12, 2026
+Last updated: December 14, 2026
 
 ## Overview
 
@@ -123,7 +123,7 @@ Downloaded media from those providers is stored locally on your device only, unl
 - Media cache may also be removed automatically by cache eviction or iOS storage pressure.
 - Relay-side data retention depends on each relay operator.
 - Logout stops registration on the device and attempts to unregister the token from the service. This request may fail offline. The service removes registrations on successful unregistration, account reassignment or permanent APNs rejection. It also checks daily for registrations that have gone 90 days without renewal. Removing a token cancels its pending deliveries; archiving a session cancels its pending deliveries for that account. Pending delivery jobs expire after 15 minutes. Archived conversation IDs are removed with the last registered token for a pubkey. Push-dedupe records older than 30 days are removed at the next service startup or push request.
-- If you delete your account in linkstr and relays are available, the app can publish an empty follow list and a Nostr vanish request to enabled relays, but your `nsec` remains valid unless you discard it yourself.
+- When you delete your account, linkstr publishes an empty public follow list before sending a Nostr vanish request to enabled relays. Even if the request fails, relays may retain the empty list. Your secret key (`nsec`) remains valid.
 
 ## Your choices
 
@@ -133,7 +133,7 @@ You can:
 - Disable notifications in iOS settings.
 - Disable iCloud Keychain in Apple settings.
 - Log out while keeping local data.
-- Log out and clear local data for the signed-in account.
+- Log out and clear local data for the signed-in account. Temporary recovery mode allows ordinary logout. Clearing account data and deleting an account require access to persistent storage. Changes made in temporary mode can still be sent to relays.
 - Delete your account in-app.
 - Export your `nsec` and use it in other Nostr apps.
 - Save or restore a linkstr backup through Files.

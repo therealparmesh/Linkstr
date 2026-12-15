@@ -1,6 +1,6 @@
 # linkstr
 
-_Last updated: November 16, 2026_
+_Last updated: December 14, 2026_
 
 linkstr is an iOS app for private link sharing on [Nostr](https://nostr.com). You create private sessions, share links with people you trust, react with emojis, and play supported video directly inside the app when a provider allows it.
 
@@ -58,7 +58,7 @@ linkstr is built around private sessions, not one-off direct messages. A session
 - Boot starts the relay runtime once identity is available.
 - Foreground re-entry and protected-data availability events retry identity load when no account is currently active in memory.
 - Pending forms keep error handling scoped to their account and relay connection. Obsolete or cancelled completions cannot consume current errors, and an old account’s form does not suppress the new account’s error toasts.
-- If persistent local storage cannot be opened, the app shows a recovery screen instead of crashing. Recovery allows retrying startup or continuing in a temporary in-memory mode for that launch only.
+- If persistent local storage cannot be opened, the app shows a recovery screen instead of crashing. Recovery allows retrying startup or continuing in a temporary in-memory mode for that launch only. Relay actions can still reach others. Ordinary logout remains available, but clearing account data and deleting the account require persistent storage.
 - If no identity exists, onboarding is shown. If identity exists, the main app shell is shown.
 
 **Visual design:**
@@ -71,8 +71,8 @@ linkstr is built around private sessions, not one-off direct messages. A session
 ### Identity and account lifecycle
 
 - Users can create a new account, import an existing secret key (`nsec`), or restore a linkstr backup file.
-- Onboarding presents sign-in and account creation as separate grouped sections rather than a single stacked neon form.
-- New account creation pauses on a backup step that reveals the generated `nsec`, offers copy, and explains that it functions as the account password for future sign-in.
+- Onboarding highlights account creation until you enter a key.
+- New account creation pauses on a backup step that explains how to protect the generated `nsec` before showing it. Leaving the active screen masks the key. Copies expire after one minute.
 - New account creation can optionally set a profile name visible to others before leaving onboarding.
 - The active identity is keychain-backed.
 - The You tab exposes a profile card, QR code, current public key (`npub`), and editing for the account's published Nostr profile name.
@@ -89,9 +89,9 @@ linkstr is built around private sessions, not one-off direct messages. A session
 | Delete account               |        ✓        |         ✓         |          ✓          |
 
 - "Log out and clear local data" and "Delete account" both remove account-scoped local data: contacts, incoming follows, sessions, session members, membership intervals, posts, session deletion tombstones, reactions, cached media references, and local encryption key material for that owner scope.
-- **delete account** opens a scrollable confirmation sheet. **continue** shows the final warning before the destructive action. When relays are available, deletion also publishes an empty follow list (`kind:3`) and a Nostr request-to-vanish (`kind:62`) to enabled relays.
+- **delete account** opens a scrollable confirmation sheet. **continue** shows the final warning before the destructive action. linkstr first publishes an empty public follow list (`kind:3`), then a Nostr request-to-vanish (`kind:62`). If the second step fails, linkstr keeps the account signed in and warns that a relay already accepted the empty list.
 - "Delete account" does not invalidate the `nsec`; the key remains usable for sign-in later.
-- "Delete account" is send-gated like other relay-backed mutations and does not proceed while relay confirmation is unavailable.
+- Account deletion requires persistent local storage and a writable relay. Local cleanup starts only after relay acceptance of both events.
 
 ### Sessions
 
@@ -100,7 +100,7 @@ linkstr is built around private sessions, not one-off direct messages. A session
 - Tap the plus in the sessions toolbar to create a session, or **new session** in the empty list.
 - Search covers session names and recent post text. A session row shows the sender's note or linked title when available, plus the source, timestamp, and unread count.
 - Group rows show up to three member initials. A session with one other member shows their initials, and a solo session shows a bookmark.
-- Opening a session shows the post list. Tap a row to view that post, or use **open post viewer** to start at the newest unread post from another member, or the newest post when none are unread. Swipe in the viewer to move between posts. **mark all as read** is available beside the post count in the session list. If the final post disappears, the viewer returns to the empty list. Later arrivals stay in the list until you open them.
+- Opening a session shows the post list. Tap a row to view that post, or use **open post viewer** to start at the newest unread post from another member, or the newest post when none are unread. Swipe in the viewer to move between posts. If the final post disappears, the viewer returns to the empty list. Later arrivals stay in the list until you open them.
 - Open **manage session** or **view members** in the post list. Notifications open the post list without playing a post.
 
 **Session creation:**
@@ -108,9 +108,9 @@ linkstr is built around private sessions, not one-off direct messages. A session
 - Uses grouped sections for session details and member selection.
 - Exposes a top-right create icon while the sheet is open; the icon stays disabled (with disabled styling) until the name is non-empty.
 - The bottom footer is used only for status and validation messaging — it does not duplicate the action button.
-- The keyboard return key advances from the session name into member search, or submits immediately when no contacts exist.
+- The keyboard return key advances from the session name into member search, or submits immediately when no contacts exist. You can add a contact from the member list. The form locks while creation is in progress.
 - A non-empty name is required. Member selection is optional — sessions can be solo (creator only).
-- After successful creation, the app navigates directly into the new session.
+- Creating a session from the sessions tab opens it. Creating one from a share draft selects it as the destination.
 
 **Membership snapshots:**
 
@@ -125,7 +125,7 @@ linkstr is built around private sessions, not one-off direct messages. A session
 
 **Archive:**
 
-- Sessions can be archived or unarchived from the session members/manage sheet.
+- Save or discard pending session edits before archiving. Archiving moves the session out of the active list and suppresses push notifications once synced.
 - The session list shows active sessions by default. When archived sessions exist, an archive button appears beside **new session**.
 - Tapping the archive icon switches between active and archived list mode; the filled icon state indicates archive mode.
 - Switching away from the sessions tab resets the list mode back to active. Archive is non-destructive.
@@ -135,15 +135,15 @@ linkstr is built around private sessions, not one-off direct messages. A session
 - The session creator can delete a session from the manage session sheet.
 - Delete uses a scrollable confirmation sheet with a persistent close control and dismisses back to the session list when the session disappears.
 - Delete removes the session from both active and archived views on this device and prevents later relay backfill from recreating it.
-- Delete sends an encrypted `session_delete` notice to known members.
+- Delete sends an encrypted `session_delete` notice to known members. Both session and post deletions use the members and relay copy IDs known after reconnecting.
 - When relay-visible wrapper IDs are available, linkstr also makes a best-effort relay-side delete request. Missing relay-side deletion does not roll back the local delete.
 
 ### Session members UX
 
 - Session member management is available inside a session.
-- The session members button opens the same sheet for everyone. Creators manage the session there; non-creators see the session name read-only and can review current members.
+- The members sheet identifies the creator and shows pending additions and removals. If another device updates the session, untouched fields refresh and unsaved changes require review. The app checks the original membership revision, name and active members again before publishing.
 - The session’s post list uses chat-like link cards with grouped consecutive posts and membership timeline markers.
-- Members can be added only from existing contacts. Members can be removed from active membership.
+- The creator can invite contacts and remove active members. **choose from contacts** appears only when someone is available to add.
 - Long-press a current member to copy their public key (`npub`).
 - Only the session creator can rename, delete, or change session membership. Non-creator membership and delete mutations are ignored on ingest.
 - The post list inserts centered joined and left markers for membership changes observed after the first local membership snapshot.
@@ -155,14 +155,13 @@ linkstr is built around private sessions, not one-off direct messages. A session
 
 ### Posts (root links)
 
-- In a session, tap the square-and-pencil **new post** button to open a draft.
+- In a session, tap the square-and-pencil **share a link** button to open a draft.
 
 **Composer:**
 
-- Shows the destination, link, and optional note.
-- **share to session** sits at the bottom with any validation, relay, or error message. While editing the link or note, the footer hides to leave room for the field and keyboard; **done** dismisses editing and restores it. Both composers and the note editor keep the focused field visible when rotation, the keyboard, or text size changes the available space. Note fields use a compact, scrollable height in landscape.
-- The keyboard return key advances from the link field into the note field.
-- Fields: session name (read-only), link (required), note (optional).
+- The picker previews up to three names per session. The selected destination shows all recipients, or **only you**. In-session drafts keep that destination fixed.
+- **share to session** appears below the fields. During editing, the compact bar shows the destination, validation feedback, a keyboard dismissal button and the paper plane to send.
+- Return advances from the required link to the optional note. Both composers and the note editor keep the focused field visible as the viewport changes. Notes scroll within a compact field in landscape.
 - The link field supports paste and clear helpers rendered directly below the field in a compact control row. Paste replaces the entire field value.
 - Links without a scheme are normalized to `https://`. Shared `linkstr://open?url=…` links are unwrapped to the original web URL. Posts store only valid `http` or `https` URLs; bare email addresses, URLs with credentials and other schemes are rejected.
 - A compact draft preview shows the source immediately, plus a title and thumbnail when available. Media hints describe the expected player. Playback and saving depend on what the provider makes available. The hint stays visible while editing and does not depend on loading the preview.
@@ -170,16 +169,16 @@ linkstr is built around private sessions, not one-off direct messages. A session
 
 **Watching posts:**
 
-- Full-page navigation uses one shared leading-edge back gesture, including the post viewer. Its narrow edge touch area is separate from page controls so swiping back cannot also press a post row. The viewer returns to its session list; other pages dismiss their navigation destination. Sheets retain their normal dismissal behavior.
+- Full-page navigation uses one shared leading-edge back gesture, including the post viewer. Its narrow edge touch area is separate from page controls so swiping back cannot also press a post row. The viewer returns to the session’s post list. Other pages return to the previous screen. Sheets retain their normal dismissal behavior.
 - The post overlay shows the author and timestamp above the caption. Session information remains in the post list. Collapsed details show the saved note first, otherwise the description or title; expanded details keep the note and full post text above the emoji row, followed by the participant breakdown. The chevron toggles details. The expanded panel has a darker tint for reading longer descriptions. With Reduce Transparency enabled, the viewer uses solid backgrounds behind the header and controls.
 
 - In the viewer, swipe up for older posts or down for newer posts. **back to posts** or a right swipe from the left edge returns to the post list at the scroll position you left.
-- Native video is centered in the viewer and preserves the full frame without cropping. Official video players fit between the post header and the post controls while keeping their aspect ratio. HTTPS links to MP4, MOV, or M4V files can play directly. Regular links show a readable card with a title, thumbnail, source, and available social post text. Use **open in browser** to visit the original.
-- Tap the caption row to show the description, note, original URL, and post actions. Tap the author row or chevron again to close details. Swipe on the viewer background to page between posts. Scrollable link cards and embedded posts keep their own scrolling; provider players also retain their controls. The controls overlay does not resize or reload the player. Ordinary link previews reserve space above expanded details. When space is too short for the preview card, the details retain its text and the toolbar provides the browser action; collapsing details restores the card.
-- Tap an emoji to add or remove your reaction, or tap the smiley with a plus for the emoji picker. Existing reactions appear first, followed by unused ❤️ and 👀 suggestions. When space runs out, swipe through the used emoji. The picker stays at the right edge. Expand the caption to see who reacted and which emoji they used. The caption prioritizes the saved note, then the extracted description or saved title when available. When the main card already shows the post text, the caption row shows the note if there is one.
+- Native video is centered in the viewer and preserves the full frame without cropping. Official video players fit between the post header and the post controls while keeping their aspect ratio. HTTPS links to MP4, MOV, or M4V files can play directly. Regular link cards center between the toolbar and post controls, with or without a thumbnail. They show the source and any available title or post text. Use **open in browser** to visit the original.
+- Tap the caption row to show the description, note, original URL, and post actions. Tap the author row or chevron again to close details. Swipe on the viewer background to page between posts. Scrollable link cards and embedded posts keep their own scrolling; provider players also retain their controls. The controls overlay does not resize or reload the player. For ordinary links, expanding details moves the title or post text into the panel and leaves the source and browser action in the preview. When space is too short for the preview card, the details retain its text and the toolbar provides the browser action; collapsing details restores the card.
+- Tap an emoji to add or remove your reaction, or tap the smiley with a plus for the emoji picker. Existing reactions appear first, followed by unused ❤️ and 👀 suggestions. When space runs out, swipe through the used emoji. Tap **who reacted** beside the picker to jump to the names and emoji. At accessibility text sizes this button uses a people icon. The caption prioritizes the saved note, then the extracted description or saved title when available. When the main card already shows the post text, the caption row shows the note if there is one.
 - In the top-right toolbar, choose **refresh post** to refresh the preview and retry playback from local extraction. When available, **save video** appears to the left of refresh. **Share link** sits beside the rightmost **view options** menu. On your own posts, **more post actions** contains **add a note** or **edit note** and **delete post**. You can also long-press your own note to edit it. Clear the note and choose **remove note** to keep the post without its note.
 - Deleting a post opens a confirmation sheet with a scrollable warning and a persistent close control, including at large text sizes.
-- Note edits sync after relay acceptance to active members who were eligible for the original post. They keep the original link, timestamp, read state, and reactions. Older versions of linkstr still show the original note.
+- Note edits sync after relay acceptance to active members who were eligible for the original post. They keep the original link, timestamp, read state, and reactions. If the note changes while a save waits for a relay, linkstr stops the stale edit before publication. Older versions of linkstr still show the original note.
 
 **Send behavior:**
 
@@ -187,7 +186,7 @@ linkstr is built around private sessions, not one-off direct messages. A session
 - Send waits for a usable relay path with a default timeout of 12 seconds.
 - On success, the post persists locally and the composer dismisses. On failure or timeout, the composer stays open and the error is shown.
 - Posting is blocked when the sender is not an active member of the target session.
-- Recipients are rechecked after waiting for a relay, using only active session members. A sender removed while waiting cannot publish.
+- Each send uses the recipients shown when you tap share. Before sending, linkstr excludes removed members and stops if you lost access. If anyone joined or replaced a recipient, the draft stays open for review. Tap **share to session** again to send to the updated list.
 - Saved posts use the timestamp sent to recipients. A late send confirmation preserves an existing relay echo and its newer note, preview, archive state, and transport IDs. It cannot restore a deleted post or session or enqueue a notification for that deleted item.
 
 **Identity, deduplication, and deletion:**
@@ -213,7 +212,7 @@ linkstr is built around private sessions, not one-off direct messages. A session
 
 - Reaction state is keyed by session ID, post/root ID, emoji, and sender pubkey.
 - Transport carries reaction active/inactive state.
-- Rapid taps on the same reaction are sent in order, using the last accepted state. Other posts and emoji can proceed independently. Account changes cancel queued reactions.
+- Rapid taps on the same reaction are sent in order, using the last accepted state. Other posts and emoji can proceed independently. Account changes cancel queued reactions. If another device removes a reaction before the original send completes, the older confirmation won’t trigger a push notification.
 - Local reaction changes use strictly increasing publication timestamps and store the same timestamp that recipients receive, so rapid toggles retain their order across devices.
 - Reactions received before their root post are staged in memory and retried once the root arrives.
 - Reactions targeting a root already tombstoned by a validated delete watermark are discarded.
@@ -233,10 +232,8 @@ linkstr is built around private sessions, not one-off direct messages. A session
 
 ### Relay settings and runtime
 
-- Relay management lives in settings.
-- Users can add a relay URL (`ws://` or `wss://`, valid host required), enable or disable a relay, remove a relay, or restore the current shipped default relays.
-- The relay header shows `connected_or_readonly / total`.
-- Relay, storage, and identity controls remain visible without disclosure-group expansion.
+- Expand **relays** in Settings to manage connections. The summary distinguishes writable, read-only and disconnected states. Connection alerts open this section expanded.
+- Add a relay URL (`ws://` or `wss://` with a valid host), toggle a relay or remove it from its row menu. Restoring the default list requires confirmation.
 - Relay rows show a live status dot and label for connecting, reconnecting after an error, connected, read-only, failed, disconnected, or disabled states. Expand **technical details** to read a failure. The latest failure stays visible through reconnect attempts and clears when the relay connects successfully.
 - Offline relay toast signaling is suppressed during initial connection and only shown after a previously healthy relay drops in the same foreground lifecycle.
 - In-app notifications appear below the active page or sheet header. Success messages clear automatically.
@@ -250,7 +247,7 @@ linkstr is built around private sessions, not one-off direct messages. A session
 - Foreground re-entry reconnects once and keeps bounded message deduplication for the same account. History is still requested in full so delayed gift wraps remain recoverable; changing accounts clears the cache.
 - Send gating blocks immediately when there are no enabled relays or only read-only relays are available; otherwise it waits for a connection until timeout.
 - No offline outbox exists. Failed sends are not queued for automatic retry.
-- Post sends, note edits, session changes, and deletions recheck the account and relay service after asynchronous work. Connection waits also stop when that context changes. Cancelled or superseded completions do not write local changes, enqueue post notifications, or overwrite the current session’s error state.
+- Contact edits, posts, reactions, session changes, and deletions recheck the account and relay service after asynchronous work. Replacing the service stops pending account deletion before any further publication or local cleanup. Requests already sent to relays cannot be recalled.
 
 ### Relay delivery and ingest
 
@@ -417,11 +414,11 @@ Embedded web playback allows provider-element fullscreen when supported.
 - Uses grouped sections for key entry, identity preview, and alias entry.
 - Exposes a top-right add icon while the sheet is open; the icon stays disabled until the public key normalizes to a valid `npub`.
 - The bottom footer is used only for status and validation messaging — it does not duplicate the action button.
-- The keyboard return key advances from the public key field into alias, and submits from alias.
-- Input supports manual entry, paste, and QR scan.
+- The keyboard return key moves from public key to alias, then opens confirmation.
+- Paste accepts an `npub` on its own, in text or in a Nostr link, as well as a hex public key. QR scanning extracts an `npub`. The key in the preview is the one used for confirmation and saving.
 - A valid `npub` triggers an identity preview that lazily looks up the published Nostr name.
 - Public-key helper controls render directly below the field in the same compact control row pattern used by the post composer.
-- Adding a contact requires confirmation. Re-adding the same contact updates the saved alias; it does not create a duplicate or republish the follow list.
+- You cannot add your own key. Adding a contact requires confirmation. If the contact arrives during sync, the saved alias is preserved. Confirm any alias change separately. Private edits leave the public follow list untouched.
 
 **Contact management:**
 
@@ -438,8 +435,8 @@ See [contact synchronization](docs/CONTACTS.md) for persistence and relay behavi
 
 - Exposes the current account `npub`.
 - **edit profile** lets you publish, update, or clear your Nostr profile name. Use the keyboard return key or the top-right **save profile name** control to submit. Clearing the draft changes that control to **clear profile name**. Save progress and validation use the shared bottom footer.
-- Sequential profile edits use increasing timestamps. A newer profile received while a save is pending remains authoritative, and a failed local save is reported instead of shown as successful. Pending saves ignore results and errors after the account or relay service changes.
-- Shows a QR code and the public key, with **copy** and **share** actions. Open **settings** below the public key to manage playback, storage, backups, and your account.
+- Sequential profile edits use increasing timestamps. If the profile changes while reconnecting, the pending save stops for review. linkstr reports local save failures. Pending saves ignore results and errors after the account or relay service changes.
+- Shows a QR code and the public key, with **copy** and **share** actions. Tap the **settings** gear at the top right to manage playback, storage, backups, and your account.
 
 ### Deep links
 
@@ -448,11 +445,11 @@ See [contact synchronization](docs/CONTACTS.md) for persistence and relay behavi
 - Media save format: `linkstr://save?url=…`
 - Valid deep links open a full-screen shared-link detail, share composer, or media-save surface.
 - Post detail can share the current post as a deep link through the native iOS share sheet. Opening the sheet pauses playback; dismissing it resumes a video that was playing. Background session media also pauses while a shared-link, share-composer, or media-save screen is open.
-- The iOS share extension accepts web URLs, webpages, shared linkstr post links, or text containing either kind of link, then offers **new post** or **save video**.
+- The iOS share extension accepts web URLs, webpages, shared linkstr post links, or text containing either kind of link, then offers **share a link** or **save video**.
 - If the source app has not supplied its link after 15 seconds, the extension replaces the loading indicator with recovery guidance. A later link still restores the share actions; closing the extension ignores later results.
 - The share extension waits for iOS to confirm that linkstr opened. If opening fails, the link and actions stay available so you can retry or close the extension.
 - Sharing a linkstr post link back into the app or pasting it into either composer uses the original web URL, including its query and fragment. Invalid or nested deep links are rejected.
-- **new post** opens a draft with the link and any surrounding text or caption supplied on the same share item. One eligible session is selected automatically. With several, use the searchable picker. With none, create a session without losing the draft. Sharing requires confirmation.
+- **share a link** opens a draft with the link and any surrounding text or caption supplied on the same share item. One eligible session is selected automatically. Use the searchable picker to select or create a session. If there are no eligible sessions, create one directly from the draft. Sharing requires confirmation.
 - If another link opens while a share is sending, the original send can finish without dismissing the newer composer or changing its navigation.
 - **save video** opens linkstr to cache supported video and offer Photos or Files as the destination. It checks the downloaded copy before export and retries once if that copy is unreadable. If no web link can be found, the extension explains what to share instead.
 - Shared deep links carry only the normalized web URL; title, thumbnail, and provider-specific preview text are fetched when the recipient opens the link.

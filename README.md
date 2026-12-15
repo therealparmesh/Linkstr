@@ -310,6 +310,7 @@ URL classification drives playback mode: extraction, embed, or link fallback. Mo
 **Extraction** resolves direct video media for native playback and local caching:
 
 - The session viewer has play, pause, and seek controls. The speaker button mutes the current player. The bottom-right button toggles **fit entire video** and **fill screen**. Choose **full screen** from the toolbar’s **view options** menu to open the system player. Shared links opened outside a session use inline system video controls. Tap the video in the fullscreen player to reveal its native controls, including close.
+- Native video discovery allows 30 seconds to start extraction attempts. A request or web view probe already underway can finish after that window. The budget does not limit streaming or downloads.
 - Extracted media can be saved to Photos or Files.
 - Works offline once cached.
 - Video cache auto-trims at approximately 1 GB with least-recently-used eviction.

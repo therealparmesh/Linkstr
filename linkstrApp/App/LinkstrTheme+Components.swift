@@ -1,5 +1,38 @@
 import SwiftUI
 
+struct LinkstrSectionHeading: View {
+  let title: String
+  let accessory: String?
+
+  var body: some View {
+    let heading = Text(title)
+      .font(LinkstrTheme.font(.subheadline, weight: .semibold))
+      .foregroundStyle(LinkstrTheme.textPrimary)
+      .accessibilityAddTraits(.isHeader)
+    Group {
+      if let accessory, !accessory.isEmpty {
+        let detail = Text(accessory)
+          .font(LinkstrTheme.font(.caption, weight: .medium))
+          .foregroundStyle(LinkstrTheme.textSecondary)
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: LinkstrTheme.compactSpacing) {
+            heading.fixedSize()
+            Spacer(minLength: 0)
+            detail.fixedSize()
+          }
+          VStack(alignment: .leading, spacing: LinkstrTheme.metaSpacing) {
+            heading
+            detail
+          }
+        }
+      } else {
+        heading
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+}
+
 struct LinkstrInsetSection<Content: View>: View {
   let title: String?
   var accessory: String?
@@ -24,31 +57,7 @@ struct LinkstrInsetSection<Content: View>: View {
   var body: some View {
     VStack(alignment: .leading, spacing: LinkstrTheme.compactSpacing) {
       if let title {
-        let heading = Text(title)
-          .font(LinkstrTheme.font(.subheadline, weight: .semibold))
-          .foregroundStyle(LinkstrTheme.textPrimary)
-          .accessibilityAddTraits(.isHeader)
-        Group {
-          if let accessory, !accessory.isEmpty {
-            let detail = Text(accessory)
-              .font(LinkstrTheme.font(.caption, weight: .medium))
-              .foregroundStyle(LinkstrTheme.textSecondary)
-            ViewThatFits(in: .horizontal) {
-              HStack(spacing: LinkstrTheme.compactSpacing) {
-                heading.fixedSize()
-                Spacer(minLength: 0)
-                detail.fixedSize()
-              }
-              VStack(alignment: .leading, spacing: LinkstrTheme.metaSpacing) {
-                heading
-                detail
-              }
-            }
-          } else {
-            heading
-          }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        LinkstrSectionHeading(title: title, accessory: accessory)
       }
 
       VStack(alignment: .leading, spacing: contentSpacing) {

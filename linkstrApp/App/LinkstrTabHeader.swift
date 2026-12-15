@@ -8,19 +8,37 @@ struct LinkstrPageHeader<Actions: View>: View {
   @ViewBuilder let actions: Actions
 
   var body: some View {
-    VStack(alignment: .leading, spacing: LinkstrTheme.tightSpacing) {
-      LinkstrPageTopBar(hasBackButton: backLabel != nil) {
-        if let backLabel {
-          LinkstrHeaderButton(title: backLabel, icon: "chevron.backward") {
-            dismiss()
-          }
+    if let backLabel {
+      ViewThatFits(in: .horizontal) {
+        LinkstrPageTopBar(hasBackButton: true) {
+          backButton(backLabel)
+          LinkstrSheetTitle(title: title).fixedSize()
+        } actions: {
+          actions
         }
-      } actions: {
-        actions
+        VStack(alignment: .leading, spacing: LinkstrTheme.tightSpacing) {
+          LinkstrPageTopBar(hasBackButton: true) {
+            backButton(backLabel)
+          } actions: {
+            actions
+          }
+          LinkstrSheetTitle(title: title).lineLimit(3)
+        }
       }
-      LinkstrScreenTitle(title: title)
-        .lineLimit(3)
+    } else {
+      VStack(alignment: .leading, spacing: LinkstrTheme.tightSpacing) {
+        LinkstrPageTopBar {
+          EmptyView()
+        } actions: {
+          actions
+        }
+        LinkstrScreenTitle(title: title)
+      }
     }
+  }
+
+  private func backButton(_ label: String) -> some View {
+    LinkstrHeaderButton(title: label, icon: "chevron.backward") { dismiss() }
   }
 }
 
@@ -32,8 +50,10 @@ struct LinkstrPageTopBar<Leading: View, Actions: View>: View {
   var body: some View {
     HStack(spacing: LinkstrTheme.metaSpacing) {
       leading.padding(.leading, hasBackButton ? -LinkstrTheme.toolbarOpticalInset : 0)
-      LinkstrBrandLabel()
-        .dynamicTypeSize(...DynamicTypeSize.large)
+      if !hasBackButton {
+        LinkstrBrandLabel()
+          .dynamicTypeSize(...DynamicTypeSize.large)
+      }
       Spacer(minLength: 0)
       HStack(spacing: 0) { actions }
         .padding(.trailing, -LinkstrTheme.toolbarOpticalInset)

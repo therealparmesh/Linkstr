@@ -3,6 +3,8 @@ import SwiftUI
 struct LinkstrConfirmationSheet: View {
   @Environment(\.dismiss) private var dismiss
 
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
   let title: String
   let message: String
   var actionTitle: String?
@@ -32,7 +34,7 @@ struct LinkstrConfirmationSheet: View {
       .scrollBounceBehavior(.basedOnSize)
     }
     .background(LinkstrBackgroundView())
-    .presentationDetents([.large])
+    .presentationDetents(dynamicTypeSize.isAccessibilitySize || !dismissOnConfirm ? [.large] : [.medium, .large])
     .presentationDragIndicator(.visible)
     .accessibilityAction(.escape, cancel)
   }

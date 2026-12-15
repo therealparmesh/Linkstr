@@ -97,8 +97,10 @@ extension View {
       }
   }
 
-  func linkstrPrimaryButton() -> some View {
-    buttonStyle(LinkstrActionButtonStyle(tint: LinkstrTheme.accent, prominent: true))
+  func linkstrPrimaryButton(prominent: Bool = true) -> some View {
+    buttonStyle(
+      LinkstrActionButtonStyle(
+        tint: prominent ? LinkstrTheme.accent : LinkstrTheme.textSecondary, prominent: prominent))
   }
 
   func linkstrSecondaryButton() -> some View {

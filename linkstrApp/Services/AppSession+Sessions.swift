@@ -1,6 +1,20 @@
 import Foundation
 import NostrSDK
 
+struct SessionEditSnapshot: Equatable {
+  let name: String
+  let members: Set<String>
+  private let updatedAt: Date?
+  private let eventID: String?
+
+  init(_ session: SessionEntity, members: Set<String>) {
+    name = session.name
+    self.members = members
+    updatedAt = session.membershipStateUpdatedAt
+    eventID = session.membershipStateEventID
+  }
+}
+
 // MARK: - Session Create / Update / Delete
 
 extension AppSession {
@@ -125,6 +139,7 @@ extension AppSession {
   @discardableResult
   func updateSessionMembersAwaitingRelay(
     session: SessionEntity,
+    basedOn original: SessionEditSnapshot,
     memberNPubs: [String],
     sessionName: String? = nil,
     timeoutSeconds: TimeInterval = RelayMutationDefaults.timeoutSeconds,
@@ -153,7 +168,7 @@ extension AppSession {
         return false
       }
       return await publishAndPersistMemberUpdate(
-        session: current, ownerPubkey: ownerPubkey,
+        session: current, ownerPubkey: ownerPubkey, original: original,
         members: normalizedMemberPubkeys(fromNPubs: memberNPubs, myPubkey: keypair.publicKey.hex),
         sessionName: sessionName
       )
@@ -168,6 +183,7 @@ extension AppSession {
   private func publishAndPersistMemberUpdate(
     session: SessionEntity,
     ownerPubkey: String,
+    original: SessionEditSnapshot,
     members: [String],
     sessionName: String?
   ) async -> Bool {
@@ -183,13 +199,17 @@ extension AppSession {
         composeError = "this session is no longer available."
         return false
       }
+      // Recheck the editor's baseline after both the relay and timestamp waits.
+      let active = try activeMemberPubkeys(sessionID: sessionID, ownerPubkey: ownerPubkey)
+      guard canManageSession(for: current), original == SessionEditSnapshot(current, members: Set(active)) else {
+        composeError = "this session changed on another device. review it and try again."
+        return false
+      }
       let payload = makeSessionMembersPayload(
         session: current, name: sessionName ?? current.name, members: members,
         timestamp: Date(timeIntervalSince1970: TimeInterval(timestamp))
       )
-      let updateRecipients = try computeMemberUpdateRecipients(
-        session: current, ownerPubkey: ownerPubkey, members: members
-      )
+      let updateRecipients = NostrValueNormalizer.dedupedNormalizedPubkeyHexes(active + members)
       let membershipEventID = try await publishOrLocalEventID(payload: payload, recipientPubkeyHexes: updateRecipients)
       try checkMutationContext(ownerPubkey: ownerPubkey, sourceService: sourceService)
       return try persistMemberUpdate(payload, ownerPubkey: ownerPubkey, members: members, eventID: membershipEventID)
@@ -246,18 +266,4 @@ extension AppSession {
       memberPubkeys: members
     )
   }
-
-  private func computeMemberUpdateRecipients(
-    session: SessionEntity,
-    ownerPubkey: String,
-    members: [String]
-  ) throws -> [String] {
-    let priorActiveMembers = try messageStore.members(
-      sessionID: session.sessionID,
-      ownerPubkey: ownerPubkey,
-      activeOnly: true
-    ).map(\.memberPubkey)
-    return NostrValueNormalizer.dedupedNormalizedPubkeyHexes(priorActiveMembers + members)
-  }
-
 }

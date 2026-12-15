@@ -177,9 +177,48 @@ final class SessionMutationLifetimeTests: AppSessionTestCase {
     switch operation {
     case .create: await session.createSessionAwaitingRelay(name: "Late Session", memberNPubs: [])
     case .members:
-      await session.updateSessionMembersAwaitingRelay(session: target, memberNPubs: [], sessionName: "Late Name")
+      await session.updateSessionMembersAwaitingRelay(
+        session: target, basedOn: .init(target, members: [target.ownerPubkey]), memberNPubs: [],
+        sessionName: "Late Name")
     case .deleteSession: await session.deleteSessionAwaitingRelay(target)
     case .deletePost: await session.deletePostAwaitingRelay(post)
+    }
+  }
+
+  func testDeletionIncludesMembersAndRelayCopiesSyncedWhileReconnecting() async throws {
+    for operation in [Operation.deletePost, .deleteSession] {
+      let relay = ReconnectingRelay()
+      var recipients = Set<String>()
+      var deletedCopies: [String] = []
+      let (session, container) = try makeSession(
+        disableNostrStartup: false, hasConnectedRelays: relay.isConnected,
+        publishRelayEvent: { event in
+          deletedCopies = event.tags.filter { $0.name == "e" }.map(\.value)
+          return "delete-copy"
+        },
+        sendPayload: { _, keys in
+          recipients = Set(keys)
+          return SentPayloadReceipt(rumorEventID: "notice", publishedEventIDs: [])
+        }
+      )
+      try session.identityService.createNewIdentity()
+      let owner = try XCTUnwrap(session.identityService.pubkeyHex)
+      let peer = try TestKeyMaterialFactory.makePubkeyHex()
+      container.mainContext.insert(RelayEntity(url: "wss://relay.example.com"))
+      let (target, post) = try insertTargets(in: container, owner: owner)
+      let deletion = Task { await perform(operation, session: session, target: target, post: post) }
+      await fulfillment(of: [relay.waiting], timeout: asyncExpectationTimeoutSeconds)
+      try session.messageStore.applyMemberSnapshot(
+        ownerPubkey: owner, sessionID: target.sessionID, memberPubkeys: [owner, peer],
+        updatedAt: .now, eventID: "change")
+      XCTAssertTrue(post.appendPublishedTransportEventIDs(["synced-wrapper"]))
+      try container.mainContext.save()
+      relay.connected = true
+      let didDelete = await deletion.value
+
+      XCTAssertTrue(didDelete)
+      XCTAssertEqual(recipients, [owner, peer])
+      XCTAssertEqual(deletedCopies, ["synced-wrapper"])
     }
   }
 }

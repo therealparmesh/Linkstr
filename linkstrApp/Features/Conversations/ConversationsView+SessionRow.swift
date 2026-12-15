@@ -27,7 +27,7 @@ struct NewSessionSheet: View {
     self.onCreated = onCreated
     _contacts = Query(
       filter: #Predicate<ContactEntity> { contact in
-        contact.ownerPubkey == ownerPubkey
+        contact.ownerPubkey == ownerPubkey && contact.targetPubkey != ownerPubkey
       },
       sort: [SortDescriptor(\ContactEntity.createdAt)]
     )
@@ -55,15 +55,18 @@ struct NewSessionSheet: View {
 
             LinkstrInsetSection(
               title: "members",
-              accessory: "\(selectedNPubs.count + 1)",
-              footer: contacts.isEmpty ? nil : "you’re included. invite contacts or start a session for yourself."
+              accessory: selectedNPubs.isEmpty ? "only you" : "\(selectedNPubs.count + 1) including you"
             ) {
               if contacts.isEmpty {
-                LinkstrNoContactsPrompt(message: "save links on your own or add contacts to invite them.") {
-                  focusedField = nil
-                  isPresentingAddContact = true
-                }
+                LinkstrNoContactsPrompt(
+                  message: "save links on your own or add contacts to invite them.", addContact: addContact
+                )
               } else {
+                Button(action: addContact) {
+                  Label("add contact", systemImage: "person.badge.plus")
+                    .font(LinkstrTheme.font(.subheadline, weight: .medium))
+                    .frame(minHeight: LinkstrTheme.minimumInteractiveDimension)
+                }
                 LinkstrSearchField(
                   prompt: "search contacts",
                   text: $query,
@@ -134,6 +137,7 @@ struct NewSessionSheet: View {
             }
           }
           .linkstrPageContentLayout()
+          .disabled(isCreating)
         }
       }
 
@@ -159,6 +163,9 @@ struct NewSessionSheet: View {
       .task(id: Set(profileLookupPubkeys)) {
         session.requestRemoteProfilesIfNeeded(pubkeyHexes: profileLookupPubkeys)
       }
+      .onChange(of: contacts.map(\.npub)) { _, keys in
+        selectedNPubs.formIntersection(keys)
+      }
       .onChange(of: sessionName) { _, _ in
         mutationFeedback.clear()
       }
@@ -167,5 +174,10 @@ struct NewSessionSheet: View {
     .sheet(isPresented: $isPresentingAddContact) {
       AddContactSheet()
     }
+  }
+
+  private func addContact() {
+    focusedField = nil
+    isPresentingAddContact = true
   }
 }

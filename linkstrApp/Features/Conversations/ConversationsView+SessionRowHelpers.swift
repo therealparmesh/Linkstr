@@ -1,4 +1,3 @@
-import NostrSDK
 import SwiftData
 import SwiftUI
 import UIKit
@@ -95,59 +94,56 @@ extension NewSessionSheet {
 // MARK: - SessionManagementSheet Helpers
 
 extension SessionManagementSheet {
-  @ViewBuilder
-  func managementSections(
-    hasContacts: Bool,
-    filteredContacts: [ContactEntity]
-  ) -> some View {
-    VStack(alignment: .leading, spacing: LinkstrTheme.sectionStackSpacing) {
-      addContactsSection(hasContacts: hasContacts, filteredContacts: filteredContacts)
+  func managementSections(contacts: [ContactEntity]) -> some View {
+    let available = contacts.filter { !draft.members.contains($0.targetPubkey) }
+    return VStack(alignment: .leading, spacing: LinkstrTheme.sectionStackSpacing) {
+      LinkstrInsetSection(title: "add members") {
+        if contacts.isEmpty {
+          LinkstrNoContactsPrompt {
+            focusedField = nil
+            isPresentingAddContact = true
+          }
+        } else if available.isEmpty {
+          Text("all your contacts are already in this session.")
+            .font(LinkstrTheme.font(.footnote))
+            .foregroundStyle(LinkstrTheme.textSecondary)
+        } else {
+          contactPicker(available)
+        }
+      }
       archiveSection
       dangerZoneSection
     }
   }
 
-  @ViewBuilder
-  private func addContactsSection(
-    hasContacts: Bool,
-    filteredContacts: [ContactEntity]
-  ) -> some View {
-    let lastContactID = filteredContacts.last?.id
-    LinkstrInsetSection(title: "add members") {
-      DisclosureGroup(isExpanded: $isShowingAvailableContacts) {
-        if !hasContacts {
-          LinkstrNoContactsPrompt {
-            focusedField = nil
-            isPresentingAddContact = true
-          }
-        } else {
-          LinkstrSearchField(prompt: "search contacts", text: $query)
-            .focused($focusedField, equals: .search)
-            .padding(.top, LinkstrTheme.compactSpacing)
-
-          if filteredContacts.isEmpty {
-            Text(
-              query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                ? "all your contacts are already in this session." : "no contacts match."
-            )
-            .font(LinkstrTheme.font(.footnote))
-            .foregroundStyle(LinkstrTheme.textSecondary)
-          } else {
-            VStack(spacing: 0) {
-              ForEach(filteredContacts) { contact in
-                managementContactRow(contact, isLast: contact.id == lastContactID)
-              }
-            }
+  private func contactPicker(_ available: [ContactEntity]) -> some View {
+    let matches = RecipientSearchLogic.filteredContacts(
+      available, query: query,
+      displayName: { session.resolvedIdentity(for: $0).displayName },
+      npub: \.npub,
+      additionalNames: { session.searchableNames(for: $0) }
+    )
+    return DisclosureGroup {
+      LinkstrSearchField(prompt: "search contacts", text: $query)
+        .focused($focusedField, equals: .search)
+        .padding(.top, LinkstrTheme.compactSpacing)
+      if matches.isEmpty {
+        Text("no contacts match.")
+          .font(LinkstrTheme.font(.footnote))
+          .foregroundStyle(LinkstrTheme.textSecondary)
+      } else {
+        VStack(spacing: 0) {
+          ForEach(matches) { contact in
+            managementContactRow(contact, isLast: contact.id == matches.last?.id)
           }
         }
-      } label: {
-        Label("choose from contacts", systemImage: "person.badge.plus")
-          .font(LinkstrTheme.font(.footnote, weight: .semibold))
-          .frame(minHeight: LinkstrTheme.minimumInteractiveDimension)
       }
-      .tint(LinkstrTheme.accent)
-      .disabled(isSaving || isDeletingSession)
+    } label: {
+      Label("choose from contacts", systemImage: "person.badge.plus")
+        .font(LinkstrTheme.font(.footnote, weight: .semibold))
+        .frame(minHeight: LinkstrTheme.minimumInteractiveDimension)
     }
+    .tint(LinkstrTheme.accent)
   }
 
   @ViewBuilder
@@ -197,7 +193,6 @@ extension SessionManagementSheet {
         LinkstrActionButtonLabel(title: "delete session", systemImage: "trash")
       }
       .linkstrDestructiveButton()
-      .disabled(isSaving || isDeletingSession)
     }
   }
 
@@ -228,13 +223,12 @@ extension SessionManagementSheet {
         )
       }
       .linkstrSecondaryButton()
-      .disabled(isSaving || isDeletingSession)
+      .disabled(draft.hasChanges)
     }
   }
 
   var sortedContacts: [ContactEntity] {
-    return
-      contacts
+    contacts
       .map { contact in
         (contact: contact, displayName: session.resolvedIdentity(for: contact).displayName)
       }
@@ -249,23 +243,23 @@ extension SessionManagementSheet {
   }
 
   var canSave: Bool {
-    !sessionName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-      && (pendingSessionName != nil || includedMemberHexes != Set(activeMembers.map(\.memberPubkey)))
+    !draft.trimmedName.isEmpty && draft.hasChanges && !draft.needsReview
   }
 
   var footerStatus: LinkstrSheetFooterStatus? {
     mutationFeedback.footerStatus(
       isRunning: isSaving || isDeletingSession,
       progressMessage: isDeletingSession ? "deleting session…" : "saving session…",
-      validationMessage: !isDeletingSession && sessionName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+      validationMessage: canManageSession && !isDeletingSession && draft.trimmedName.isEmpty
         ? "session name required." : nil
     )
   }
 
   var archiveFooterText: String {
-    sessionEntity.isArchived
-      ? "unarchiving returns this session to the main sessions list."
-      : "archiving moves this session to your archived list."
+    if draft.hasChanges { return "save your changes before changing visibility." }
+    return sessionEntity.isArchived
+      ? "return this session to your list and resume notifications after sync."
+      : "move this session to archived and pause notifications after sync."
   }
 
   var deleteFooterText: String {
@@ -274,7 +268,7 @@ extension SessionManagementSheet {
 
   func visibleCurrentMembers(contacts: [ContactEntity]) -> [ContactPresentation] {
     let index = Dictionary(contacts.map { ($0.targetPubkey, $0) }, uniquingKeysWith: { first, _ in first })
-    return includedMemberHexes.filter { $0 != session.identityService.pubkeyHex }.map { key in
+    return draft.members.filter { $0 != session.identityService.pubkeyHex }.map { key in
       ContactPresentation(
         pubkey: key,
         identity: index[key].map { session.resolvedIdentity(for: $0) }
@@ -284,36 +278,24 @@ extension SessionManagementSheet {
     }.sorted(by: ContactPresentation.ordered)
   }
 
-  func filteredContacts(contacts: [ContactEntity]) -> [ContactEntity] {
-    RecipientSearchLogic.filteredContacts(
-      contacts.filter {
-        !includedMemberHexes.contains($0.targetPubkey) && $0.targetPubkey != session.identityService.pubkeyHex
-      },
-      query: query,
-      displayName: { session.resolvedIdentity(for: $0).displayName },
-      npub: \.npub,
-      additionalNames: { session.searchableNames(for: $0) }
-    )
-  }
-
   func saveSession() {
     guard canManageSession else {
       session.composeError = "only the session creator can manage this session."
       return
     }
-    guard !isSaving, !isDeletingSession, canSave else { return }
+    guard !isSaving, !isDeletingSession, canSave, let original = draft.original else { return }
     focusedField = nil
     mutationFeedback.clear()
     isSaving = true
 
-    let memberNPubs = includedMemberHexes.compactMap { PublicKey(hex: $0)?.npub }
-    let nameToSend = pendingSessionName
+    let memberKeys = draft.members.sorted()
+    let nameToSend = draft.trimmedName
 
     Task { @MainActor in
       let result = await session.performFormMutation {
         await session.updateSessionMembersAwaitingRelay(
-          session: sessionEntity,
-          memberNPubs: memberNPubs,
+          session: sessionEntity, basedOn: original,
+          memberNPubs: memberKeys,
           sessionName: nameToSend
         )
       }
@@ -327,26 +309,27 @@ extension SessionManagementSheet {
     }
   }
 
-  var pendingSessionName: String? {
-    let trimmed = sessionName.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !trimmed.isEmpty, trimmed != sessionEntity.name else { return nil }
-    return trimmed
+  var creatorLabel: String {
+    let key = sessionEntity.createdByPubkey
+    let creator = canManageSession ? "you" : session.resolvedIdentity(for: key, contacts: contacts).displayName
+    return "created by \(creator)"
   }
 
-  func syncStateIfNeeded() {
-    if sessionName.isEmpty {
-      sessionName = sessionEntity.name
+  var pendingChanges: String? {
+    guard let original = draft.original else { return nil }
+    func names(_ keys: Set<String>) -> String {
+      keys.map { session.resolvedIdentity(for: $0, contacts: contacts).displayName }.sorted().joined(separator: ", ")
     }
-    syncMembersIfNeeded()
-  }
-
-  func syncMembersIfNeeded() {
-    guard includedMemberHexes.isEmpty else { return }
-    includedMemberHexes = Set(activeMembers.map(\.memberPubkey))
+    let added = draft.members.subtracting(original.members)
+    let removed = original.members.subtracting(draft.members)
+    var changes = [String]()
+    if !added.isEmpty { changes.append("add \(names(added))") }
+    if !removed.isEmpty { changes.append("remove \(names(removed))") }
+    return changes.isEmpty ? nil : changes.joined(separator: "\n")
   }
 
   func toggleArchived() {
-    guard !isSaving, !isDeletingSession else { return }
+    guard !isSaving, !isDeletingSession, !draft.hasChanges else { return }
     focusedField = nil
     mutationFeedback.clear()
     let archived = !sessionEntity.isArchived

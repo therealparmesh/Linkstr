@@ -45,7 +45,7 @@ extension AppSessionMutationTests {
     let peerNPub = try XCTUnwrap(PublicKey(hex: peerPubkey)?.npub)
 
     let didUpdate = await session.updateSessionMembersAwaitingRelay(
-      session: sessionEntity,
+      session: sessionEntity, basedOn: .init(sessionEntity, members: [myPubkey, creatorPubkey, peerPubkey]),
       memberNPubs: [peerNPub]
     )
 
@@ -94,7 +94,7 @@ extension AppSessionMutationTests {
     )
 
     let didUpdate = await session.updateSessionMembersAwaitingRelay(
-      session: sessionEntity,
+      session: sessionEntity, basedOn: .init(sessionEntity, members: [myPubkey, priorPubkey, removedPubkey]),
       memberNPubs: [priorNPub, addedNPub]
     )
 
@@ -267,7 +267,7 @@ extension AppSessionMutationTests {
     )
 
     let didUpdate = await session.updateSessionMembersAwaitingRelay(
-      session: sessionEntity,
+      session: sessionEntity, basedOn: .init(sessionEntity, members: [myPubkey, peerPubkey]),
       memberNPubs: [peerNPub],
       sessionName: "Renamed Session"
     )

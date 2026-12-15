@@ -17,10 +17,8 @@ struct SessionManagementSheet: View {
 
   let sessionEntity: SessionEntity
 
-  @State var sessionName = ""
-  @State var includedMemberHexes = Set<String>()
+  @State var draft = SessionEditDraft()
   @State var query = ""
-  @State var isShowingAvailableContacts = false
   @State var pendingContactAddition: ContactPresentation?
   @State var pendingMemberChange: ContactPresentation?
   @State var isSaving = false
@@ -36,7 +34,7 @@ struct SessionManagementSheet: View {
     let sessionID = sessionEntity.sessionID
     _contacts = Query(
       filter: #Predicate<ContactEntity> { contact in
-        contact.ownerPubkey == ownerPubkey
+        contact.ownerPubkey == ownerPubkey && contact.targetPubkey != ownerPubkey
       },
       sort: [SortDescriptor(\ContactEntity.createdAt)]
     )
@@ -51,10 +49,10 @@ struct SessionManagementSheet: View {
   }
 
   var body: some View {
+    let snapshot = SessionEditSnapshot(sessionEntity, members: Set(activeMembers.map(\.memberPubkey)))
     let orderedContacts = sortedContacts
     let currentMembers = visibleCurrentMembers(contacts: orderedContacts)
-    let includesYou = session.identityService.pubkeyHex.map(includedMemberHexes.contains) ?? false
-    let availableContacts = filteredContacts(contacts: orderedContacts)
+    let includesYou = session.identityService.pubkeyHex.map(draft.members.contains) ?? false
     let lookupPubkeys = orderedContacts.map(\.targetPubkey) + currentMembers.map(\.pubkey)
 
     NavigationStack {
@@ -62,9 +60,9 @@ struct SessionManagementSheet: View {
         LinkstrBackgroundView()
         ScrollView {
           VStack(alignment: .leading, spacing: LinkstrTheme.sectionStackSpacing) {
-            LinkstrInsetSection(title: "session details") {
+            LinkstrInsetSection(title: "session name", footer: creatorLabel) {
               if canManageSession {
-                TextField("session name", text: $sessionName, prompt: LinkstrTheme.placeholder("session name"))
+                TextField("session name", text: $draft.name, prompt: LinkstrTheme.placeholder("session name"))
                   .font(LinkstrTheme.font(.subheadline))
                   .focused($focusedField, equals: .sessionName)
                   .textInputAutocapitalization(.words)
@@ -82,8 +80,8 @@ struct SessionManagementSheet: View {
             }
             LinkstrInsetSection(
               title: "members",
-              accessory: includesYou ? "\(includedMemberHexes.count) including you" : "\(includedMemberHexes.count)",
-              footer: canManageSession ? "membership changes take effect when you save." : nil
+              accessory: includesYou ? "\(draft.members.count) including you" : "\(draft.members.count)",
+              footer: canManageSession ? "new members receive only links shared after they join." : nil
             ) {
               if currentMembers.isEmpty {
                 Text(includesYou ? "only you are in this session." : "no active members.")
@@ -99,11 +97,8 @@ struct SessionManagementSheet: View {
                       )
                       .accessibilityHidden(true)
 
-                      LinkstrContactIdentityView(
-                        identity: identity,
-                        primaryFont: LinkstrTheme.font(.subheadline, weight: .medium)
-                      )
-                      .frame(maxWidth: .infinity, alignment: .leading)
+                      LinkstrContactIdentityView(identity: identity)
+                        .frame(maxWidth: .infinity, alignment: .leading)
 
                       if member.contact == nil {
                         LinkstrHeaderButton(
@@ -111,7 +106,6 @@ struct SessionManagementSheet: View {
                         ) {
                           pendingContactAddition = member
                         }
-                        .disabled(isSaving || isDeletingSession)
                       }
 
                       if canManageSession {
@@ -122,7 +116,6 @@ struct SessionManagementSheet: View {
                         ) {
                           pendingMemberChange = member
                         }
-                        .disabled(isSaving || isDeletingSession)
                       }
                     }
                     .padding(.vertical, LinkstrTheme.listRowVerticalPadding)
@@ -135,7 +128,6 @@ struct SessionManagementSheet: View {
                         Button("remove from session", systemImage: "person.badge.minus", role: .destructive) {
                           pendingMemberChange = member
                         }
-                        .disabled(isSaving || isDeletingSession)
                       }
                     }
                     .accessibilityAction(named: Text("copy public key")) { UIPasteboard.general.string = identity.npub }
@@ -149,15 +141,18 @@ struct SessionManagementSheet: View {
             }
 
             if canManageSession {
-              managementSections(
-                hasContacts: !orderedContacts.isEmpty,
-                filteredContacts: availableContacts
-              )
+              if let changes = pendingChanges {
+                LinkstrInsetSection(title: "changes to save") {
+                  Text(changes).font(LinkstrTheme.font(.subheadline)).foregroundStyle(LinkstrTheme.textPrimary)
+                }
+              }
+              managementSections(contacts: orderedContacts)
             } else {
               readOnlySections
             }
           }
           .linkstrPageContentLayout()
+          .disabled(isSaving || isDeletingSession)
         }
       }
       .linkstrBarChrome()
@@ -176,7 +171,7 @@ struct SessionManagementSheet: View {
       }
       .contactAddition(pending: $pendingContactAddition)
       .sheet(item: $pendingMemberChange) { member in
-        let isRemoving = includedMemberHexes.contains(member.pubkey)
+        let isRemoving = draft.members.contains(member.pubkey)
         LinkstrConfirmationSheet(
           title: isRemoving ? "remove from session" : "add to session",
           message: isRemoving
@@ -184,10 +179,11 @@ struct SessionManagementSheet: View {
             : "add \(member.identity.displayName) to this session when you save?",
           isDestructive: isRemoving,
           onConfirm: {
+            mutationFeedback.clear()
             if isRemoving {
-              includedMemberHexes.remove(member.pubkey)
+              draft.members.remove(member.pubkey)
             } else {
-              includedMemberHexes.insert(member.pubkey)
+              draft.members.insert(member.pubkey)
             }
           }
         )
@@ -218,7 +214,7 @@ struct SessionManagementSheet: View {
         )
       }
       .safeAreaInset(edge: .bottom, spacing: 0) {
-        if canManageSession, let footerStatus {
+        if let footerStatus {
           LinkstrSheetStatusFooter(
             message: footerStatus.message,
             messageColor: footerStatus.color
@@ -229,20 +225,49 @@ struct SessionManagementSheet: View {
       .task(id: Set(lookupPubkeys)) {
         session.requestRemoteProfilesIfNeeded(pubkeyHexes: lookupPubkeys)
       }
-      .onAppear(perform: syncStateIfNeeded)
-      .onChange(of: sessionName) { _, _ in
-        mutationFeedback.clear()
+      .onChange(of: snapshot, initial: true) { _, current in
+        pendingMemberChange = nil
+        draft.sync(current)
       }
-      .onChange(of: includedMemberHexes) { _, _ in
-        mutationFeedback.clear()
-      }
-      .onChange(of: Set(activeMembers.map(\.memberPubkey))) { _, _ in
-        syncMembersIfNeeded()
+      .onChange(of: draft.name) { _, _ in mutationFeedback.clear() }
+      .alert("session updated", isPresented: $draft.needsReview) {
+        Button("review changes") {}
+      } message: {
+        Text("another device updated this session. review the name and members before saving.")
       }
     }
     .interactiveDismissDisabled(isSaving || isDeletingSession)
     .sheet(isPresented: $isPresentingAddContact) {
       AddContactSheet()
     }
+  }
+}
+
+struct SessionEditDraft {
+  private(set) var original: SessionEditSnapshot?
+  var name = ""
+  var members = Set<String>()
+  var needsReview = false
+
+  var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+  var hasChanges: Bool {
+    guard let original else { return false }
+    return trimmedName != original.name || members != original.members
+  }
+
+  mutating func sync(_ current: SessionEditSnapshot) {
+    // Carry forward only explicit edits. A stale full set could reinvite a removed member.
+    if let original, hasChanges {
+      if trimmedName == original.name { name = current.name }
+      let added = members.subtracting(original.members)
+      let removed = original.members.subtracting(members)
+      members = current.members.union(added).subtracting(removed)
+    } else {
+      name = current.name
+      members = current.members
+    }
+    original = current
+    needsReview = hasChanges
   }
 }

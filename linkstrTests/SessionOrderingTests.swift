@@ -43,9 +43,10 @@ final class SessionOrderingTests: AppSessionTestCase {
     let target = try insertSessionFixture(
       in: container.mainContext, ownerPubkey: owner, createdByPubkey: owner, memberPubkeys: [owner]
     )
-    let first = await session.updateSessionMembersAwaitingRelay(session: target, memberNPubs: [], sessionName: "First")
+    let first = await session.updateSessionMembersAwaitingRelay(
+      session: target, basedOn: .init(target, members: [owner]), memberNPubs: [], sessionName: "First")
     let second = await session.updateSessionMembersAwaitingRelay(
-      session: target, memberNPubs: [], sessionName: "Second")
+      session: target, basedOn: .init(target, members: [owner]), memberNPubs: [], sessionName: "Second")
     let firstPayload = try XCTUnwrap(payloads.first)
     let secondPayload = try XCTUnwrap(payloads.last)
 
@@ -78,7 +79,8 @@ final class SessionOrderingTests: AppSessionTestCase {
         in: container.mainContext, ownerPubkey: owner, createdByPubkey: owner, memberPubkeys: [owner]
       )
       let publication = Task {
-        await session.updateSessionMembersAwaitingRelay(session: target, memberNPubs: [], sessionName: "Local")
+        await session.updateSessionMembersAwaitingRelay(
+          session: target, basedOn: .init(target, members: [owner]), memberNPubs: [], sessionName: "Local")
       }
       await fulfillment(of: [started], timeout: asyncExpectationTimeoutSeconds)
       let payload = try XCTUnwrap(sent)
@@ -99,5 +101,102 @@ final class SessionOrderingTests: AppSessionTestCase {
       XCTAssertEqual(didUpdate, !newerSnapshot)
       XCTAssertEqual(target.name, newerSnapshot ? "Remote" : "Local")
     }
+  }
+
+  func testStaleEditCannotRestoreRemovedMembersOrUndoRemoteChanges() async throws {
+    for change in ["remove", "add", "rename", "revision"] {
+      var published = false
+      let (session, container) = try makeSession(
+        disableNostrStartup: false, hasConnectedRelays: { true },
+        sendPayload: { _, _ in
+          published = true
+          return SentPayloadReceipt(rumorEventID: "unexpected", publishedEventIDs: [])
+        })
+      try session.identityService.createNewIdentity()
+      let owner = try XCTUnwrap(session.identityService.pubkeyHex)
+      let peer = try TestKeyMaterialFactory.makePubkeyHex()
+      let members: Set<String> = change == "add" ? [owner] : [owner, peer]
+      let target = try insertSessionFixture(
+        in: container.mainContext, ownerPubkey: owner, createdByPubkey: owner, memberPubkeys: Array(members))
+      let original = SessionEditSnapshot(target, members: members)
+      let updated = change == "remove" ? [owner] : [owner, peer]
+      _ = try session.applySessionSnapshotLocally(
+        .init(
+          ownerPubkey: owner, sessionID: target.sessionID, createdByPubkey: owner,
+          sessionName: change == "rename" ? "Remote" : target.name, memberPubkeys: updated,
+          updatedAt: .now, eventID: "remote"))
+      let saved = await session.updateSessionMembersAwaitingRelay(
+        session: target, basedOn: original, memberNPubs: Array(members), sessionName: "Local")
+      XCTAssertFalse(saved, change)
+      XCTAssertFalse(published, change)
+      XCTAssertEqual(
+        Set(try session.activeMemberPubkeys(sessionID: target.sessionID, ownerPubkey: owner)), Set(updated))
+      XCTAssertEqual(target.name, change == "rename" ? "Remote" : "Test Session")
+    }
+  }
+
+  func testMemberChangeWhileWaitingForRelayCancelsPublication() async throws {
+    let relay = ReconnectingRelay()
+    let (session, container) = try makeSession(
+      disableNostrStartup: false, hasConnectedRelays: relay.isConnected,
+      sendPayload: { _, _ in
+        XCTFail("a stale change must not reach a relay")
+        throw CancellationError()
+      })
+    try session.identityService.createNewIdentity()
+    let owner = try XCTUnwrap(session.identityService.pubkeyHex)
+    let peer = try TestKeyMaterialFactory.makePubkeyHex()
+    let target = try insertSessionFixture(
+      in: container.mainContext, ownerPubkey: owner, createdByPubkey: owner, memberPubkeys: [owner, peer])
+    container.mainContext.insert(RelayEntity(url: "wss://relay.example.invalid"))
+    try container.mainContext.save()
+    let original = SessionEditSnapshot(target, members: [owner, peer])
+    let task = Task {
+      await session.updateSessionMembersAwaitingRelay(
+        session: target, basedOn: original, memberNPubs: [peer], sessionName: "Local",
+        timeoutSeconds: 1, pollIntervalSeconds: 0.05)
+    }
+    await fulfillment(of: [relay.waiting], timeout: asyncExpectationTimeoutSeconds)
+    try session.messageStore.applyMemberSnapshot(
+      ownerPubkey: owner, sessionID: target.sessionID, memberPubkeys: [owner], updatedAt: .now, eventID: "remote")
+    relay.connected = true
+    let saved = await task.value
+    XCTAssertFalse(saved)
+    XCTAssertEqual(session.composeError, "this session changed on another device. review it and try again.")
+  }
+
+  func testEditorKeepsOnlyExplicitChangesAcrossSync() throws {
+    let (session, container) = try makeSession()
+    try session.identityService.createNewIdentity()
+    let owner = try XCTUnwrap(session.identityService.pubkeyHex)
+    let removed = try TestKeyMaterialFactory.makePubkeyHex()
+    let added = try TestKeyMaterialFactory.makePubkeyHex()
+    let target = try insertSessionFixture(
+      in: container.mainContext, ownerPubkey: owner, createdByPubkey: owner, memberPubkeys: [owner, removed])
+    var draft = SessionEditDraft()
+    draft.sync(.init(target, members: [owner, removed]))
+    try target.updateName("Remote", updatedAt: .now)
+    draft.sync(.init(target, members: [owner, added]))
+    XCTAssertEqual(draft.members, [owner, added])
+    XCTAssertEqual(draft.name, "Remote")
+    XCTAssertFalse(draft.hasChanges)
+    XCTAssertFalse(draft.needsReview)
+
+    draft.name = "Local"
+    draft.sync(.init(target, members: [owner]))
+    XCTAssertEqual(draft.members, [owner])
+    XCTAssertEqual(draft.name, "Local")
+    XCTAssertTrue(draft.needsReview)
+
+    draft.name = "Remote"
+    draft.members.insert(added)
+    try target.updateName("New name", updatedAt: .now)
+    draft.sync(.init(target, members: [owner, removed]))
+    XCTAssertEqual(draft.name, "New name")
+    XCTAssertEqual(draft.members, [owner, removed, added])
+    XCTAssertTrue(draft.needsReview)
+    draft.sync(.init(target, members: [owner, removed, added]))
+    XCTAssertFalse(draft.hasChanges)
+    XCTAssertFalse(draft.needsReview)
   }
 }

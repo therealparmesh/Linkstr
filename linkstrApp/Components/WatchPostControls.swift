@@ -49,7 +49,10 @@ struct WatchPostControls<Content: View>: View {
           }
         detailsScrollView(availableHeight: max(1, min(proxy.size.height / 2, availableHeight - headerHeight)))
         if !isExpanded {
-          quickActions
+          HStack(spacing: 0) {
+            quickActions
+            if !summary.reactions.isEmpty { reactionDetailsButton }
+          }
         }
       }
       .padding(.bottom, playbackControlsHeight == 0 ? LinkstrTheme.metaSpacing : 0)
@@ -158,14 +161,38 @@ struct WatchPostControls<Content: View>: View {
     .accessibilityAction(.escape) { setExpanded(false) }
   }
 
-  private var quickActions: WatchReactionActions {
-    WatchReactionActions(summary: summary) {
-      opensAtReactions = true
-      if isExpanded {
-        detailsPosition.scrollTo(id: WatchReactionActions.anchor, anchor: .top)
-      } else {
-        setExpanded(true)
+  private var reactionDetailsButton: some View {
+    Button(action: showReactions) {
+      Group {
+        if dynamicTypeSize.isAccessibilitySize {
+          Image(systemName: "person.2")
+            .font(LinkstrTheme.font(.body))
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        } else {
+          Text("who reacted")
+            .font(LinkstrTheme.font(.caption, weight: .medium))
+        }
       }
+      .frame(minWidth: LinkstrTheme.minimumInteractiveDimension, minHeight: LinkstrTheme.minimumInteractiveDimension)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .foregroundStyle(LinkstrTheme.accent)
+    .fixedSize()
+    .padding(.trailing, LinkstrTheme.screenHorizontalPadding)
+    .accessibilityLabel("who reacted")
+  }
+
+  private var quickActions: WatchReactionActions {
+    WatchReactionActions(summary: summary, showReactions: showReactions)
+  }
+
+  private func showReactions() {
+    opensAtReactions = true
+    if isExpanded {
+      detailsPosition.scrollTo(id: WatchReactionActions.anchor, anchor: .top)
+    } else {
+      setExpanded(true)
     }
   }
 
@@ -202,7 +229,6 @@ struct WatchReactionActions: View {
     .foregroundStyle(LinkstrTheme.textPrimary)
     .padding(.leading, LinkstrTheme.screenHorizontalPadding)
     .padding(.trailing, LinkstrTheme.controlHorizontalPadding)
-    .id(Self.anchor)
   }
 
   private func chips(showsSuggestions: Bool) -> some View {

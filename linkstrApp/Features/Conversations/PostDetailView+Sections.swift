@@ -25,7 +25,7 @@ extension PostDetailView {
         guard let firstReaction = reactions.first else { return nil }
         let isCurrentUser = myPubkeyHash.map(firstReaction.senderMatchesHash) ?? false
         let identity = session.resolvedIdentity(for: firstReaction.senderPubkey, contacts: contacts)
-        let displayName = isCurrentUser && identity.avatarName != nil ? "you" : identity.displayName
+        let displayName = isCurrentUser ? "you" : identity.displayName
         let emojis = Array(Set(reactions.map(\.emoji))).sorted {
           $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
         }
@@ -99,7 +99,7 @@ extension PostDetailView {
         watchInsets: contentInsets,
         postControlsSummary: controlsSummary(for: post),
         linkContent: {
-          WatchLinkPreview(post: post, postText: remotePostText)
+          WatchLinkPreview(post: post, postText: remotePostText, detailsExpanded: detailsExpanded)
         },
         overlayContent: { watchPostOverlay(post, reactions: $0) },
         headerContent: { save, menu in postHeader(saveAction: save) { menu } }
@@ -295,6 +295,10 @@ extension PostDetailView {
             .foregroundStyle(LinkstrTheme.textSecondary)
         } else {
           VStack(alignment: .leading, spacing: LinkstrTheme.metaSpacing) {
+            Text("who reacted")
+              .font(LinkstrTheme.font(.caption, weight: .semibold))
+              .foregroundStyle(LinkstrTheme.textSecondary)
+              .accessibilityAddTraits(.isHeader)
             ForEach(participants) { person in
               Text("\(person.displayName)  \(person.emojis.joined(separator: " "))")
                 .font(LinkstrTheme.font(.footnote))
@@ -304,7 +308,9 @@ extension PostDetailView {
         }
       }
       .padding(.horizontal, LinkstrTheme.screenHorizontalPadding)
+      .id(WatchReactionActions.anchor)
     }
+    .scrollTargetLayout()
     .foregroundStyle(LinkstrTheme.textPrimary)
     .buttonStyle(.plain)
   }

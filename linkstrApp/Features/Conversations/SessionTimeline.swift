@@ -12,8 +12,8 @@ struct SessionPostsContentState {
 
 struct PostListRow: Identifiable {
   let post: SessionMessageEntity
-  let senderLabel: String
-  let avatarName: String?
+  let sender: LinkstrResolvedIdentity
+  var senderLabel: String { isOutgoing ? "you" : sender.displayName }
   let isOutgoing: Bool
   let showsSenderHeader: Bool
   let isFollowedBySameSender: Bool

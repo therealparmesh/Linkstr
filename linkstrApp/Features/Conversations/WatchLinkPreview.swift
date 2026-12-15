@@ -7,6 +7,7 @@ struct WatchLinkPreview: View {
 
   let post: SessionMessageEntity
   let postText: String?
+  let detailsExpanded: Bool
 
   private var sourceURL: URL? { LinkstrPostPreview.webURL(for: post.url) }
 
@@ -35,14 +36,14 @@ struct WatchLinkPreview: View {
         Text(LinkstrPostPreview.source(for: post.url) ?? "link")
           .font(LinkstrTheme.font(.caption, weight: .semibold))
           .foregroundStyle(LinkstrTheme.textSecondary)
-        if let postText {
+        if !detailsExpanded, let postText {
           Text(postText)
             .font(LinkstrTheme.font(.body))
             .fixedSize(horizontal: false, vertical: true)
             .textSelection(.enabled)
-        } else if let title = LinkstrPostPreview.title(for: post) {
+        } else if !detailsExpanded, let title = LinkstrPostPreview.title(for: post) {
           Text(title)
-            .font(LinkstrTheme.font(.headline))
+            .font(LinkstrTheme.font(.title2, weight: .semibold))
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
         }

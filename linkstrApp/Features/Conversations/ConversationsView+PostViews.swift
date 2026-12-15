@@ -20,7 +20,7 @@ extension SessionPostsView {
               systemImage: contentState.canCreatePosts ? "link.badge.plus" : "link",
               description: contentState.canCreatePosts
                 ? "share the first link with this session." : "this session is read-only.",
-              actionTitle: contentState.canCreatePosts ? "new post" : nil,
+              actionTitle: contentState.canCreatePosts ? "share a link" : nil,
               actionSystemImage: "square.and.pencil",
               action: contentState.canCreatePosts ? { isPresentingNewPost = true } : nil
             )
@@ -86,6 +86,14 @@ extension SessionPostsView {
   private var contentState: SessionPostsContentState {
     let myPubkey = session.identityService.pubkeyHex
     let contactIndex = contactsByPubkey
+    var identities: [String: LinkstrResolvedIdentity] = [:]
+    func identity(for key: String) -> LinkstrResolvedIdentity {
+      if let cached = identities[key] { return cached }
+      let identity = resolvedIdentity(for: key, contactsByPubkey: contactIndex)
+      identities[key] = identity
+      return identity
+    }
+
     let reactionSummariesByPostID = makeReactionSummariesByPostID(
       reactions: reactions,
       myPubkey: myPubkey
@@ -99,13 +107,8 @@ extension SessionPostsView {
         )
       }
     ).map { change in
-      let resolvedDisplayName: String
-      if change.memberPubkey == myPubkey {
-        resolvedDisplayName = "you"
-      } else {
-        resolvedDisplayName = resolvedIdentity(for: change.memberPubkey, contactsByPubkey: contactIndex).displayName
-      }
-      return SessionMembershipChangeRow(change: change, displayName: resolvedDisplayName)
+      let name = change.memberPubkey == myPubkey ? "you" : identity(for: change.memberPubkey).displayName
+      return SessionMembershipChangeRow(change: change, displayName: name)
     }
     let entries =
       rootPosts.map(SessionTimelineEntry.post)
@@ -123,13 +126,12 @@ extension SessionPostsView {
       case .post(let post):
         let previousPost = index > 0 ? sortedEntries[index - 1].post : nil
         let nextPost = index < sortedEntries.count - 1 ? sortedEntries[index + 1].post : nil
-        let sender = postSender(post.senderPubkey, contacts: contactIndex)
+        let sender = identity(for: post.senderPubkey)
         let isOutgoing = post.senderPubkey == myPubkey
         return .post(
           PostListRow(
             post: post,
-            senderLabel: sender.label,
-            avatarName: sender.avatarName,
+            sender: sender,
             isOutgoing: isOutgoing,
             showsSenderHeader: previousPost?.senderPubkey != post.senderPubkey,
             isFollowedBySameSender: nextPost?.senderPubkey == post.senderPubkey,
@@ -162,17 +164,8 @@ extension SessionPostsView {
     let postLink = Button {
       showPost(row.post.rootID)
     } label: {
-      PostListRowView(
-        post: row.post,
-        senderLabel: row.senderLabel,
-        avatarName: row.avatarName,
-        isOutgoing: row.isOutgoing,
-        showsSenderHeader: row.showsSenderHeader,
-        isFollowedBySameSender: row.isFollowedBySameSender,
-        hasUnreadPost: row.hasUnreadPost,
-        reactionSummaries: row.reactionSummaries
-      )
-      .contentShape(Rectangle())
+      PostListRowView(row: row)
+        .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
     .onAppear {
@@ -200,7 +193,7 @@ extension SessionPostsView {
     return summariesByPostID
   }
 
-  private func resolvedIdentity(
+  func resolvedIdentity(
     for pubkeyHex: String, contactsByPubkey: [String: ContactEntity]
   ) -> LinkstrResolvedIdentity {
     let normalizedPubkey = NostrValueNormalizer.normalizedPubkeyHex(pubkeyHex) ?? pubkeyHex
@@ -210,73 +203,51 @@ extension SessionPostsView {
     return session.resolvedIdentity(for: normalizedPubkey, contacts: [])
   }
 
-  func postSender(_ pubkey: String, contacts: [String: ContactEntity]) -> (label: String, avatarName: String?) {
-    if pubkey == ownerPubkey, let name = session.currentProfileName {
-      return ("you", name)
-    }
-    let sender = resolvedIdentity(for: pubkey, contactsByPubkey: contacts)
-    return (sender.displayName, sender.avatarName)
-  }
-
 }
 
 // MARK: - Post Card Views
 
 struct PostListRowView: View {
-  let post: SessionMessageEntity
-  let senderLabel: String
-  let avatarName: String?
-  let isOutgoing: Bool
-  let showsSenderHeader: Bool
-  let isFollowedBySameSender: Bool
-  let hasUnreadPost: Bool
-  let reactionSummaries: [ReactionSummary]
+  let row: PostListRow
 
   private var bottomSpacing: CGFloat {
-    isFollowedBySameSender ? 6 : 14
+    row.isFollowedBySameSender ? 6 : 14
   }
 
   var body: some View {
     VStack(alignment: .leading, spacing: LinkstrTheme.tightSpacing) {
-      if showsSenderHeader {
+      if row.showsSenderHeader {
         HStack(spacing: LinkstrTheme.compactSpacing) {
           LinkstrContactAvatar(
-            name: avatarName, size: 24, seed: post.senderPubkeyHash
+            name: row.sender.avatarName, size: 24, seed: row.sender.npub
           )
           .accessibilityHidden(true)
-          Text(senderLabel)
+          Text(row.senderLabel)
             .font(LinkstrTheme.font(.caption, weight: .semibold))
-            .foregroundStyle(isOutgoing ? LinkstrTheme.accent : LinkstrTheme.textSecondary)
+            .foregroundStyle(row.isOutgoing ? LinkstrTheme.accent : LinkstrTheme.textSecondary)
         }
         .padding(.leading, LinkstrTheme.fieldHorizontalPadding)
       }
 
-      PostCardView(
-        post: post,
-        isOutgoing: isOutgoing,
-        hasUnreadPost: hasUnreadPost,
-        reactionSummaries: reactionSummaries
-      )
+      PostCardView(row: row)
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(.bottom, bottomSpacing)
-    .accessibilityCustomContent(LocalizedStringKey("sender"), senderLabel)
+    .accessibilityCustomContent(LocalizedStringKey("sender"), row.senderLabel)
   }
 }
 
 struct PostCardView: View {
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-  let post: SessionMessageEntity
-  let isOutgoing: Bool
-  let hasUnreadPost: Bool
-  let reactionSummaries: [ReactionSummary]
+  let row: PostListRow
+  private var post: SessionMessageEntity { row.post }
 
   var body: some View {
     let source = LinkstrPostPreview.source(for: post.url)
     let title = LinkstrPostPreview.title(for: post) ?? source ?? "link unavailable"
     HStack(alignment: .top, spacing: LinkstrTheme.rowSpacing) {
-      if !dynamicTypeSize.isAccessibilitySize {
+      if !dynamicTypeSize.isAccessibilitySize, LinkstrPostPreview.showsThumbnail(for: post) {
         LinkstrPostThumbnail(post: post, width: 58, height: 58, size: .listRow)
       }
 
@@ -289,25 +260,33 @@ struct PostCardView: View {
 
         if let noteText = LinkstrPostPreview.text(post.note) {
           Text(noteText)
-            .font(LinkstrTheme.font(.footnote))
+            .font(LinkstrTheme.font(.subheadline))
             .foregroundStyle(LinkstrTheme.textSecondary)
             .lineLimit(3)
             .fixedSize(horizontal: false, vertical: true)
         }
 
         if let source, source != title {
-          Text(source)
+          let sourceLabel = Text(source)
             .font(LinkstrTheme.font(.caption, weight: .medium))
             .foregroundStyle(LinkstrTheme.textSecondary)
-            .lineLimit(2)
-            .fixedSize(horizontal: false, vertical: true)
+          ViewThatFits(in: .horizontal) {
+            HStack(spacing: LinkstrTheme.compactSpacing) {
+              sourceLabel
+              timestamp
+            }.fixedSize()
+            VStack(alignment: .leading, spacing: LinkstrTheme.metaSpacing) {
+              sourceLabel.lineLimit(2)
+              timestamp
+            }
+          }
+        } else {
+          timestamp
         }
 
-        timestamp
-
-        if !reactionSummaries.isEmpty {
+        if !row.reactionSummaries.isEmpty {
           LinkstrReactionRow(
-            summaries: reactionSummaries,
+            summaries: row.reactionSummaries,
             mode: .readOnly,
             onToggleEmoji: nil
           )
@@ -323,14 +302,14 @@ struct PostCardView: View {
     .padding(.horizontal, LinkstrTheme.fieldHorizontalPadding)
     .padding(.vertical, LinkstrTheme.fieldVerticalPadding)
     .linkstrCardSurface(
-      fill: isOutgoing ? LinkstrTheme.panelElevated : LinkstrTheme.panel,
-      border: isOutgoing ? LinkstrTheme.accent.opacity(0.22) : LinkstrTheme.separator
+      fill: row.isOutgoing ? LinkstrTheme.panelElevated : LinkstrTheme.panel,
+      border: row.isOutgoing ? LinkstrTheme.accent.opacity(0.22) : LinkstrTheme.separator
     )
   }
 
   private var timestamp: some View {
     HStack(spacing: LinkstrTheme.tightSpacing) {
-      if hasUnreadPost {
+      if row.hasUnreadPost {
         Circle()
           .fill(LinkstrTheme.accent)
           .frame(width: 7, height: 7)
@@ -339,7 +318,7 @@ struct PostCardView: View {
 
       Text(post.timestamp.linkstrListTimestampLabel)
         .font(LinkstrTheme.font(.caption, weight: .medium))
-        .foregroundStyle(LinkstrTheme.textTertiary)
+        .foregroundStyle(LinkstrTheme.textSecondary)
     }
   }
 }

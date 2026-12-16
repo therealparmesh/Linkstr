@@ -5,20 +5,12 @@ extension SocialVideoExtractionService {
     sourceURL: URL,
     budget: MediaDiscoveryBudget
   ) async -> ExtractionState? {
-    guard SocialURLHeuristics.isTikTokHost(sourceURL),
-      SocialURLHeuristics.isTikTokVideoURL(sourceURL)
-    else {
-      return nil
-    }
-
-    guard let videoID = SocialURLHeuristics.tikTokPostID(from: sourceURL) else {
-      return nil
-    }
+    guard let page = Self.tikTokExtractionPage(for: sourceURL) else { return nil }
 
     if budget.permitsAttempt {
       let pageSummary = await loadTikTokPageMediaSummary(
-        from: sourceURL,
-        expectedVideoID: videoID
+        from: page.url,
+        expectedVideoID: page.id
       )
       if let resolved = resolvePlayableMedia(
         from: pageSummary.videoURLs,
@@ -34,7 +26,7 @@ extension SocialVideoExtractionService {
     }
 
     let directTikTokCandidates = await loadTikTokAPIPlayURLs(
-      from: sourceURL,
+      awemeID: page.id,
       budget: budget
     )
     if let resolved = resolvePlayableMedia(
@@ -47,7 +39,7 @@ extension SocialVideoExtractionService {
     }
 
     if budget.permitsAttempt,
-      let embedURL = URL(string: "https://www.tiktok.com/player/v1/\(videoID)")
+      let embedURL = URL(string: "https://www.tiktok.com/player/v1/\(page.id)")
     {
       let embedResult = await extractViaGenericSniff(
         sourceURL: embedURL,
@@ -58,6 +50,20 @@ extension SocialVideoExtractionService {
       }
     }
     return .cannotExtract("could not find a usable video stream for this post.")
+  }
+
+  static func tikTokExtractionPage(for sourceURL: URL) -> (url: URL, id: String)? {
+    guard SocialURLHeuristics.isTikTokHost(sourceURL),
+      !SocialURLHeuristics.isTikTokPhotoURL(sourceURL)
+    else { return nil }
+
+    if let id = SocialURLHeuristics.tikTokPostIDFromPath(sourceURL) {
+      return (sourceURL, id)
+    }
+    guard let id = SocialURLHeuristics.tikTokPostIDQueryItem(in: sourceURL)?.value else { return nil }
+    // Short links still need their redirect. A query alone can otherwise load the home page.
+    if SocialURLHeuristics.isTikTokShortURL(sourceURL) { return (sourceURL, id) }
+    return (URL(string: "https://www.tiktok.com/@_/video/\(id)") ?? sourceURL, id)
   }
 
   func tiktokIDScore(
@@ -127,13 +133,9 @@ extension SocialVideoExtractionService {
   }
 
   private func loadTikTokAPIPlayURLs(
-    from sourceURL: URL,
+    awemeID: String,
     budget: MediaDiscoveryBudget
   ) async -> [URL] {
-    guard let awemeID = SocialURLHeuristics.tikTokPostID(from: sourceURL) else {
-      return []
-    }
-
     // Try endpoints sequentially — concurrent requests to TikTok's API
     // servers get rate-limited or blocked.
     for feedEndpoint in Self.tikTokFeedEndpoints {

@@ -196,6 +196,27 @@ extension SocialVideoExtractionServiceTests {
     )
   }
 
+  func testTikTokExtractionLooksUpQueryOnlyIDsWithoutReplacingPostPathsOrShortLinks() throws {
+    let id = "7432443124988906782"
+    for key in ["aweme_id", "item_id", "group_id", "video_id"] {
+      let source = try XCTUnwrap(URL(string: "https://m.tiktok.com/?utm_source=copy&\(key)=\(id)"))
+      let page = try XCTUnwrap(SocialVideoExtractionService.tikTokExtractionPage(for: source))
+      XCTAssertEqual(page.url.absoluteString, "https://www.tiktok.com/@_/video/\(id)")
+      XCTAssertEqual(page.id, id)
+    }
+
+    for path in ["@acct/video/\(id)", "player/v1/\(id)"] {
+      let source = try XCTUnwrap(URL(string: "https://www.tiktok.com/\(path)?item_id=123456789"))
+      let page = try XCTUnwrap(SocialVideoExtractionService.tikTokExtractionPage(for: source))
+      XCTAssertEqual(page.url, source)
+      XCTAssertEqual(page.id, id)
+    }
+    let short = try XCTUnwrap(URL(string: "https://vm.tiktok.com/Zabc/?item_id=\(id)"))
+    XCTAssertEqual(SocialVideoExtractionService.tikTokExtractionPage(for: short)?.url, short)
+    let photo = try XCTUnwrap(URL(string: "https://www.tiktok.com/@acct/photo/\(id)?item_id=123456789"))
+    XCTAssertNil(SocialVideoExtractionService.tikTokExtractionPage(for: photo))
+  }
+
   func testTikTokPageVideoExtractionUsesTheVerifiedPostContainer() {
     let html = """
       <script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">

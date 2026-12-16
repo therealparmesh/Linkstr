@@ -387,7 +387,7 @@ Instagram audio pages, Facebook video collections and other non-video pages open
 | Telegram  | [Post Widget](https://core.telegram.org/widgets/post) for public messages |
 | Twitter/X | Official widget factory (`widgets.js` / `createTweet`)                    |
 
-TikTok redirects keep the post ID from the video or photo path. If only the query identifies the post, linkstr keeps that ID and drops tracking parameters.
+TikTok redirects keep the post ID from the video or photo path. If only the query identifies the post, linkstr keeps that ID and drops tracking parameters. For these query-only links, native playback first looks up `/@_/video/<id>` without changing the shared link or the playback fallbacks.
 
 YouTube playlist embeds with a list ID work with both `/embed` and `/embed/videoseries`. Video embeds start with the linked video and play the rest of the `playlist` queue in order. Playback uses `start` or `t` from the query, falling back to `#t=` when neither is present. An `end` time must be later than the start and is measured in seconds from the beginning of the video.
 

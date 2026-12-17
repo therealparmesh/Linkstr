@@ -294,6 +294,10 @@ extension URLClassifier {
     return seconds > 0 ? Int(exactly: seconds) : nil
   }
 
+  static func isTikTokPlayerURL(_ url: URL) -> Bool {
+    url.scheme == "https" && url.host == "www.tiktok.com" && isDedicatedEmbedURL(url)
+  }
+
   static func isDedicatedEmbedURL(_ url: URL) -> Bool {
     let parts = SocialURLHeuristics.normalizedPathComponents(for: url)
     switch classify(url) {

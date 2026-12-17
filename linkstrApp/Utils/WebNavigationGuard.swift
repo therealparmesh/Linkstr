@@ -1,6 +1,14 @@
 import Foundation
 
 enum WebNavigationGuard {
+  static func webViewRequest(for url: URL) -> URLRequest {
+    var request = URLRequest(url: url)
+    if URLClassifier.isTikTokPlayerURL(url) {
+      request.setValue("https://github.com/therealparmesh/linkstr", forHTTPHeaderField: "Referer")
+    }
+    return request
+  }
+
   // Older shared links may still use HTTP. Upgrade the initial request, never a redirect.
   static func securePageURL(_ url: URL) -> URL? {
     if isHTTPS(url) { return url.port == nil || url.port == 443 ? url : nil }

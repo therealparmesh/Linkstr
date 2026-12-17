@@ -73,9 +73,9 @@ extension EmbeddedWebView {
     private var lastReportedReadyState = false
     private var lastReportedRenderedPost = false
 
-    var isLoadingTikTokPlayer: Bool {
+    private var isLoadingTikTokPlayer: Bool {
       guard case .url(let url) = source else { return false }
-      return url.scheme == "https" && url.host == "www.tiktok.com" && URLClassifier.isDedicatedEmbedURL(url)
+      return URLClassifier.isTikTokPlayerURL(url)
     }
 
     func userContentController(
@@ -351,11 +351,9 @@ extension EmbeddedWebView {
     switch source {
     case .url(let pageURL):
       guard let url = WebNavigationGuard.securePageURL(pageURL) else { return }
-      var request = URLRequest(url: url)
+      var request = WebNavigationGuard.webViewRequest(for: url)
       request.cachePolicy = .reloadIgnoringLocalCacheData
-      if context.coordinator.isLoadingTikTokPlayer {
-        request.setValue("https://github.com/therealparmesh/linkstr", forHTTPHeaderField: "Referer")
-      } else if SocialURLHeuristics.isYouTubeHost(url) {
+      if SocialURLHeuristics.isYouTubeHost(url) {
         let appIdentityURL = youtubeWebViewIdentityURL
         request.setValue(appIdentityURL.absoluteString, forHTTPHeaderField: "Referer")
         request.setValue(appIdentityURL.absoluteString, forHTTPHeaderField: "Origin")

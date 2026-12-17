@@ -4,6 +4,21 @@ import XCTest
 @testable import linkstr
 
 final class EmbeddedWebLifetimeTests: XCTestCase {
+  func testWebViewSendsProjectReferrerOnlyToTheTikTokPlayer() throws {
+    let player = try XCTUnwrap(URL(string: "https://www.tiktok.com/player/v1/123456789"))
+    XCTAssertEqual(
+      WebNavigationGuard.webViewRequest(for: player).value(forHTTPHeaderField: "Referer"),
+      "https://github.com/therealparmesh/linkstr"
+    )
+    for raw in [
+      "https://www.tiktok.com/@example/video/123456789", "https://www.tiktok.com.example.org/player/v1/123456789",
+      "https://www.youtube.com/embed/abc123", "https://www.instagram.com/reel/abc123/"
+    ] {
+      let url = try XCTUnwrap(URL(string: raw))
+      XCTAssertNil(WebNavigationGuard.webViewRequest(for: url).value(forHTTPHeaderField: "Referer"), raw)
+    }
+  }
+
   func testEmbedAcceptsProviderRedirectsAndKeepsThirdPartyFramesOutOfTheMainPage() throws {
     let source = try XCTUnwrap(URL(string: "http://m.facebook.com:80/plugins/video.php?href=post"))
     XCTAssertEqual(

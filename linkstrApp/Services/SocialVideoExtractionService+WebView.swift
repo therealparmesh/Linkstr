@@ -265,7 +265,7 @@ private final class MediaCandidateCollector: NSObject, WKNavigationDelegate, WKS
           }
         }
 
-        webView.load(URLRequest(url: sourceURL))
+        webView.load(WebNavigationGuard.webViewRequest(for: sourceURL))
       }
     } onCancel: {
       Task { @MainActor [weak self] in

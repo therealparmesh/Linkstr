@@ -30,7 +30,7 @@ struct PostDetailView: View {
   @State private var headerHeight: CGFloat = 60
   @State var missingLinkControlsHeight: CGFloat = 120
   @State var activeSheet: Sheet?
-  @State var detailsExpanded: Bool
+  @State var detailsExpanded = false
 
   @State var contacts: [ContactEntity] = []
   @Query var posts: [SessionMessageEntity]
@@ -50,7 +50,6 @@ struct PostDetailView: View {
     canDelete: Bool,
     watchInsets: EdgeInsets,
     isCovered: Bool,
-    showsReactions: Bool,
     delete: @escaping () -> Void
   ) {
     self.ownerPubkey = ownerPubkey
@@ -61,7 +60,6 @@ struct PostDetailView: View {
     self.watchInsets = watchInsets
     self.isCovered = isCovered
     self.delete = delete
-    _detailsExpanded = State(initialValue: showsReactions)
     let storageID = SessionMessageEntity.storageID(ownerPubkey: ownerPubkey, eventID: postID)
     let rootKind = SessionMessageKind.root.rawValue
     _posts = Query(

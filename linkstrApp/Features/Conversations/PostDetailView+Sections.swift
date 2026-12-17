@@ -287,7 +287,6 @@ extension PostDetailView {
       .padding(.leading, LinkstrTheme.screenHorizontalPadding)
       .padding(.trailing, canDelete ? LinkstrTheme.controlHorizontalPadding : LinkstrTheme.screenHorizontalPadding)
       reactions
-        .id(WatchReactionActions.anchor)
       let participants = reactionBreakdown
       Group {
         if participants.isEmpty {

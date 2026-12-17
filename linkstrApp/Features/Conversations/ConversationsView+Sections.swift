@@ -27,7 +27,6 @@ struct SessionPostsView: View {
   @State var showsWatch: Bool
   @State var watchPostID: String?
   @State var activeWatchPostID: String?
-  @State var reactionShortcutPostID: String?
   @State var isPaging = false
 
   init(
@@ -131,9 +130,8 @@ struct SessionPostsView: View {
     showsWatch = false
   }
 
-  func showPost(_ postID: String, showsReactions: Bool = false) {
+  func showPost(_ postID: String) {
     pendingScrollPostID = nil
-    reactionShortcutPostID = showsReactions ? postID : nil
     watchPostID = postID
     activeWatchPostID = postID
     isPaging = false
@@ -236,7 +234,6 @@ struct SessionPostsView: View {
       guard isEmpty else { return }
       showsWatch = false
       watchPostID = nil
-      reactionShortcutPostID = nil
       pendingScrollPostID = nil
     }
     .onDisappear {
@@ -248,41 +245,29 @@ struct SessionPostsView: View {
 extension SessionPostsView {
   @ViewBuilder
   func timelinePostActions<Content: View>(_ postLink: Content, row: PostListRow) -> some View {
-    if row.isOutgoing || !row.reactionSummaries.isEmpty {
+    if row.isOutgoing {
       let noteActionTitle = LinkstrPostPreview.text(row.post.note) == nil ? "add a note" : "edit note"
       postLink
         .contextMenu {
-          if !row.reactionSummaries.isEmpty {
-            Button("view reactions", systemImage: "face.smiling") {
-              showPost(row.post.rootID, showsReactions: true)
-            }
-          }
-          if row.isOutgoing, canShareLinks {
+          if canShareLinks {
             Button(noteActionTitle, systemImage: "pencil") {
               postPendingNoteEdit = row.post
             }
           }
-          if row.isOutgoing {
-            Button(role: .destructive) {
-              confirmTimelinePostDeletion(row.post)
-            } label: {
-              Label("delete post", systemImage: "trash")
-            }
+          Button(role: .destructive) {
+            confirmTimelinePostDeletion(row.post)
+          } label: {
+            Label("delete post", systemImage: "trash")
           }
         }
         .accessibilityHint("long press for post actions.")
         .accessibilityActions {
-          if !row.reactionSummaries.isEmpty {
-            Button("view reactions") { showPost(row.post.rootID, showsReactions: true) }
-          }
-          if row.isOutgoing, canShareLinks {
+          if canShareLinks {
             Button(noteActionTitle) {
               postPendingNoteEdit = row.post
             }
           }
-          if row.isOutgoing {
-            Button("delete post") { confirmTimelinePostDeletion(row.post) }
-          }
+          Button("delete post") { confirmTimelinePostDeletion(row.post) }
         }
     } else {
       postLink

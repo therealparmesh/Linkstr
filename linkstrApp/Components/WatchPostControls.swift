@@ -87,10 +87,6 @@ struct WatchPostControls<Content: View>: View {
     }
     .scrollPosition($detailsPosition, anchor: .top)
     .scrollBounceBehavior(.basedOnSize)
-    .onAppear {
-      // Only the timeline's “view reactions” shortcut opens the panel expanded.
-      if isExpanded { detailsPosition.scrollTo(id: WatchReactionActions.anchor, anchor: .top) }
-    }
     .onChange(of: isExpanded) { _, expanded in
       if expanded { detailsPosition.scrollTo(edge: .top) }
     }
@@ -161,7 +157,6 @@ struct WatchPostControls<Content: View>: View {
 }
 
 struct WatchReactionActions: View {
-  static let anchor = "post reactions"
   let summary: WatchPostSummary
 
   var body: some View {

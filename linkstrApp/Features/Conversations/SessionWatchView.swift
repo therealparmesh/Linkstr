@@ -91,15 +91,11 @@ extension SessionPostsView {
           watchInsets: insets,
           isCovered: !showsWatch || isPaging || isPresentingMembers
             || isPresentingNewPost || postPendingDelete != nil,
-          showsReactions: reactionShortcutPostID == post.rootID,
           delete: {
             guard !isDeletingPost else { return }
             postPendingDelete = post
           }
         )
-        .onAppear {
-          if reactionShortcutPostID == post.rootID { reactionShortcutPostID = nil }
-        }
       } else {
         WatchPostBackdrop(post: post)
           .accessibilityHidden(true)

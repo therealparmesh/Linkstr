@@ -71,8 +71,6 @@ targets:
         NSCameraUsageDescription: use the camera to scan a contact’s public key.
         NSPhotoLibraryAddUsageDescription: allow linkstr to save videos to photos.
         UILaunchStoryboardName: LaunchScreen
-        NSAppTransportSecurity:
-          NSAllowsArbitraryLoadsInWebContent: true
         ITSAppUsesNonExemptEncryption: false
         # Keep existing iCloud backup folders accessible in Files.
         NSUbiquitousContainers:

@@ -18,6 +18,17 @@ enum EmbeddedWebSource: Equatable {
     }
     """
 
+  func allowsNavigation(to url: URL, isMainFrame: Bool) -> Bool {
+    if !isMainFrame { return WebNavigationGuard.allowsSubframe(url) }
+    switch self {
+    case .url(let sourceURL):
+      return WebNavigationGuard.allowsPage(url, from: sourceURL)
+    case .html(_, let baseURL):
+      // WebKit may add a trailing slash when loading an in-memory document.
+      return url.absoluteString == "about:blank" || url == baseURL || url == baseURL?.appending(path: "")
+    }
+  }
+
   var usesManagedHTMLDocument: Bool {
     if case .html = self { return true }
     return false

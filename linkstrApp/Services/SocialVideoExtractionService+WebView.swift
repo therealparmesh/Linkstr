@@ -6,10 +6,11 @@ extension SocialVideoExtractionService {
     sourceURL: URL,
     budget: MediaDiscoveryBudget
   ) async -> ExtractionState {
+    let unavailable = ExtractionState.cannotExtract("could not find a usable video stream for this post.")
+    guard let sourceURL = WebNavigationGuard.securePageURL(sourceURL) else { return unavailable }
+
     for userAgent in [Self.mobileUserAgent, Self.desktopUserAgent] {
-      guard budget.permitsAttempt else {
-        return .cannotExtract("could not find a usable video stream for this post.")
-      }
+      guard budget.permitsAttempt else { break }
 
       let scrapeCandidates = await scrapeMediaURLsFromPage(
         sourceURL: sourceURL, userAgent: userAgent)
@@ -26,16 +27,9 @@ extension SocialVideoExtractionService {
         }
       }
 
-      guard budget.permitsAttempt else {
-        return .cannotExtract("could not find a usable video stream for this post.")
-      }
-      let sniffResult = await sniffMediaURLs(
-        from: sourceURL, userAgent: userAgent)
-      let candidates = mergeCandidates(
-        primary: sniffResult.urls, secondary: scrapeCandidates)
-      guard !candidates.isEmpty else { continue }
-
-      let rankedCandidates = rankCandidates(candidates, sourceURL: sourceURL)
+      guard budget.permitsAttempt else { break }
+      let sniffResult = await MediaCandidateCollector(sourceURL: sourceURL, userAgent: userAgent).collect()
+      let rankedCandidates = rankCandidates(sniffResult.urls, sourceURL: sourceURL)
       if let resolved = resolvePlayableMedia(
         from: rankedCandidates,
         sourceURL: sourceURL,
@@ -46,35 +40,21 @@ extension SocialVideoExtractionService {
       }
     }
 
-    return .cannotExtract("could not find a usable video stream for this post.")
+    return unavailable
   }
 
-  @MainActor
-  func sniffMediaURLs(from sourceURL: URL, userAgent: String) async -> (
-    urls: [URL], cookies: [HTTPCookie]
-  ) {
-    let collector = MediaCandidateCollector(
-      sourceURL: sourceURL,
-      userAgent: userAgent,
-      injectionScript: Self.injectionScript
-    )
-    return await collector.collect()
-  }
-
-  func mergeCandidates(primary: [URL], secondary: [URL]) -> [URL] {
-    var seen = Set<String>()
-    return (primary + secondary).filter { url in
-      seen.insert(url.absoluteString.lowercased()).inserted
-    }
-  }
-
-  func scrapeMediaURLsFromPage(sourceURL: URL, userAgent: String) async -> [URL] {
-    guard let page = await SocialMediaPageLoader.load(sourceURL, userAgent: userAgent),
-      var html = page.html
+  private func scrapeMediaURLsFromPage(sourceURL: URL, userAgent: String) async -> [URL] {
+    guard
+      let page = await SocialMediaPageLoader.load(
+        sourceURL, userAgent: userAgent,
+        stoppingAtRedirectThat: { !WebNavigationGuard.allowsPage($0, from: sourceURL) }
+      ), let html = page.html
     else { return [] }
+    return Self.fallbackMediaURLs(in: html)
+  }
 
-    html = Self.unescapeJSONStringLiterals(html)
-
+  static func fallbackMediaURLs(in text: String) -> [URL] {
+    let html = unescapeJSONStringLiterals(text)
     let regex = try? NSRegularExpression(pattern: #"https://[^"'\s<]+"#)
     guard let regex else { return [] }
     let nsRange = NSRange(html.startIndex..., in: html)
@@ -89,8 +69,8 @@ extension SocialVideoExtractionService {
         in: CharacterSet(charactersIn: ")]},"))
       candidate = HTMLTextDecoder.decodeHTMLEntities(candidate)
       let lower = candidate.lowercased()
-      guard Self.isLikelyMediaURLString(lower), seen.insert(lower).inserted,
-        let url = URL(string: candidate)
+      guard Self.isLikelyMediaURLString(lower), seen.insert(candidate).inserted,
+        let url = URL(string: candidate), WebNavigationGuard.allowsMedia(url)
       else { continue }
       urls.append(url)
     }
@@ -100,7 +80,7 @@ extension SocialVideoExtractionService {
 
   /// Decode JSON-escaped text so that embedded URLs become plain `https://…`
   /// strings the regex scraper can extract.
-  static func unescapeJSONStringLiterals(_ text: String) -> String {
+  private static func unescapeJSONStringLiterals(_ text: String) -> String {
     guard
       let unicodeEscapePattern = try? NSRegularExpression(
         pattern: #"\\u([0-9A-Fa-f]{4})"#
@@ -128,7 +108,7 @@ extension SocialVideoExtractionService {
     return result
   }
 
-  static let injectionScript = """
+  fileprivate static let injectionScript = """
     (function() {
       const candidatePattern = new RegExp(
         '(\\\\.m3u8|\\\\.mp4|mime_type=video_mp4|/aweme/v1/play/|/video/tos/|' +
@@ -222,22 +202,21 @@ extension SocialVideoExtractionService {
 }
 
 @MainActor
-final class MediaCandidateCollector: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+private final class MediaCandidateCollector: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
   private let sourceURL: URL
   private let userAgent: String
-  private let injectionScript: String
 
   private var continuation: CheckedContinuation<[URL], Never>?
   private var discoveryDeadlineTask: Task<Void, Never>?
-  private var candidateSet = Set<String>()
+  private var hasCommittedPage = false
+  private var candidateSet = Set<URL>()
   private var candidateOrder: [URL] = []
   private var webView: WKWebView?
   private var contentController: WKUserContentController?
 
-  init(sourceURL: URL, userAgent: String, injectionScript: String) {
+  init(sourceURL: URL, userAgent: String) {
     self.sourceURL = sourceURL
     self.userAgent = userAgent
-    self.injectionScript = injectionScript
     super.init()
   }
 
@@ -252,7 +231,7 @@ final class MediaCandidateCollector: NSObject, WKNavigationDelegate, WKScriptMes
     controller.add(self, name: "linkstrVideo")
     controller.addUserScript(
       WKUserScript(
-        source: injectionScript,
+        source: SocialVideoExtractionService.injectionScript,
         injectionTime: .atDocumentStart,
         forMainFrameOnly: false
       )
@@ -295,8 +274,8 @@ final class MediaCandidateCollector: NSObject, WKNavigationDelegate, WKScriptMes
     }
 
     defer { cleanup() }
-    guard !Task.isCancelled else { return ([], []) }
-    let cookies = await allCookies(from: webView.configuration.websiteDataStore.httpCookieStore)
+    guard !Task.isCancelled, !urls.isEmpty else { return ([], []) }
+    let cookies = await webView.configuration.websiteDataStore.httpCookieStore.allCookies()
     return (urls, cookies)
   }
 
@@ -322,11 +301,18 @@ final class MediaCandidateCollector: NSObject, WKNavigationDelegate, WKScriptMes
 
   private var candidateGraceTask: Task<Void, Never>?
 
-  private func registerCandidate(_ url: URL) {
+  private func registerCandidate(_ url: URL, from frame: WKFrameInfo) {
+    let origin = frame.securityOrigin
+    guard origin.protocol == "https", origin.port == 0 || origin.port == 443,
+      let frameOrigin = URL(string: "https://\(origin.host)"),
+      WebNavigationGuard.allowsPage(frameOrigin, from: sourceURL),
+      WebNavigationGuard.allowsMedia(url)
+    else { return }
+
     let lower = url.absoluteString.lowercased()
     guard SocialVideoExtractionService.isLikelyMediaURLString(lower) else { return }
 
-    if candidateSet.insert(lower).inserted {
+    if candidateSet.insert(url).inserted {
       candidateOrder.append(url)
 
       if Self.highConfidencePatterns.contains(where: lower.contains) {
@@ -354,12 +340,25 @@ final class MediaCandidateCollector: NSObject, WKNavigationDelegate, WKScriptMes
     self.continuation = nil
   }
 
-  private func allCookies(from store: WKHTTPCookieStore) async -> [HTTPCookie] {
-    await withCheckedContinuation { (continuation: CheckedContinuation<[HTTPCookie], Never>) in
-      store.getAllCookies { cookies in
-        continuation.resume(returning: cookies)
-      }
-    }
+  func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+    hasCommittedPage = true
+  }
+
+  private func allowsNavigation(to url: URL, isMainFrame: Bool) -> Bool {
+    if !isMainFrame { return WebNavigationGuard.allowsSubframe(url) }
+    if WebNavigationGuard.allowsPage(url, from: sourceURL) { return true }
+    // Blocking a later navigation still leaves the committed page able to report video.
+    if !hasCommittedPage { finish() }
+    return false
+  }
+
+  func webView(
+    _ webView: WKWebView,
+    decidePolicyFor response: WKNavigationResponse,
+    decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void
+  ) {
+    let allowed = response.response.url.map { allowsNavigation(to: $0, isMainFrame: response.isForMainFrame) }
+    decisionHandler(allowed == true ? .allow : .cancel)
   }
 
   func webView(
@@ -367,14 +366,10 @@ final class MediaCandidateCollector: NSObject, WKNavigationDelegate, WKScriptMes
     decidePolicyFor navigationAction: WKNavigationAction,
     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
   ) {
-    if let url = navigationAction.request.url {
-      registerCandidate(url)
-      guard WebNavigationGuard.allowsNavigation(to: url) else {
-        decisionHandler(.cancel)
-        return
-      }
-    }
-    decisionHandler(.allow)
+    guard let url = navigationAction.request.url else { return decisionHandler(.cancel) }
+    registerCandidate(url, from: navigationAction.sourceFrame)
+    guard let frame = navigationAction.targetFrame else { return decisionHandler(.cancel) }
+    decisionHandler(allowsNavigation(to: url, isMainFrame: frame.isMainFrame) ? .allow : .cancel)
   }
 
   func userContentController(
@@ -387,6 +382,6 @@ final class MediaCandidateCollector: NSObject, WKNavigationDelegate, WKScriptMes
       return
     }
 
-    registerCandidate(url)
+    registerCandidate(url, from: message.frameInfo)
   }
 }

@@ -67,7 +67,11 @@ enum LinkstrURLValidator {
       return true
     }
 
-    let labels = normalizedHost.split(separator: ".", omittingEmptySubsequences: false)
+    return hasValidDomainLabels(normalizedHost)
+  }
+
+  static func hasValidDomainLabels(_ host: String) -> Bool {
+    let labels = host.split(separator: ".", omittingEmptySubsequences: false)
     guard labels.count >= 2 else { return false }
 
     return labels.allSatisfy { label in

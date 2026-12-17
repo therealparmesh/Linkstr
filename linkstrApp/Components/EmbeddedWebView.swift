@@ -99,6 +99,10 @@ extension EmbeddedWebView {
       decidePolicyFor response: WKNavigationResponse,
       decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void
     ) {
+      guard allowsNavigation(to: response.response.url, isMainFrame: response.isForMainFrame) else {
+        decisionHandler(.cancel)
+        return
+      }
       if isLoadingTikTokPlayer, response.isForMainFrame,
         let http = response.response as? HTTPURLResponse, http.url?.host == "www.tiktok.com",
         http.statusCode == 429, http.expectedContentLength == 0
@@ -126,11 +130,15 @@ extension EmbeddedWebView {
         return
       }
 
-      if WebNavigationGuard.allowsNavigation(to: targetURL) {
-        decisionHandler(.allow)
-      } else {
-        decisionHandler(.cancel)
-      }
+      let isMainFrame = navigationAction.targetFrame?.isMainFrame == true
+      decisionHandler(allowsNavigation(to: targetURL, isMainFrame: isMainFrame) ? .allow : .cancel)
+    }
+
+    private func allowsNavigation(to url: URL?, isMainFrame: Bool) -> Bool {
+      if let url, source?.allowsNavigation(to: url, isMainFrame: isMainFrame) == true { return true }
+      // A blocked initial redirect never commits a page. Show recovery instead of an empty player.
+      if isMainFrame, !lastReportedReadyState, case .url = source { onLoadFailure?(.unavailable) }
+      return false
     }
 
     func webView(
@@ -144,12 +152,17 @@ extension EmbeddedWebView {
     }
 
     private func openWebLink(_ url: URL) {
-      guard let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme), url.host != nil else { return }
+      guard let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
+        url.host?.isEmpty == false, url.user == nil, url.password == nil
+      else { return }
       openLink?(url)
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-      if case .url = source { onContentReadyChange?(true) }
+      if case .url = source {
+        lastReportedReadyState = true
+        onContentReadyChange?(true)
+      }
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -299,9 +312,7 @@ extension EmbeddedWebView {
     config.userContentController.addUserScript(
       WKUserScript(source: tiktokPlayerDiagnosticsScript, injectionTime: .atDocumentStart, forMainFrameOnly: true)
     )
-    if #available(iOS 16.4, *) {
-      config.preferences.isElementFullscreenEnabled = true
-    }
+    config.preferences.isElementFullscreenEnabled = true
 
     let webView = WKWebView(frame: .zero, configuration: config)
     webView.uiDelegate = context.coordinator
@@ -338,17 +349,13 @@ extension EmbeddedWebView {
 
     uiView.customUserAgent = source.customUserAgent
     switch source {
-    case .url(let url):
+    case .url(let pageURL):
+      guard let url = WebNavigationGuard.securePageURL(pageURL) else { return }
       var request = URLRequest(url: url)
       request.cachePolicy = .reloadIgnoringLocalCacheData
       if context.coordinator.isLoadingTikTokPlayer {
         request.setValue("https://github.com/therealparmesh/linkstr", forHTTPHeaderField: "Referer")
-      } else if let host = url.host?.lowercased(),
-        host == "youtube.com"
-          || host.hasSuffix(".youtube.com")
-          || host == "youtube-nocookie.com"
-          || host.hasSuffix(".youtube-nocookie.com")
-      {
+      } else if SocialURLHeuristics.isYouTubeHost(url) {
         let appIdentityURL = youtubeWebViewIdentityURL
         request.setValue(appIdentityURL.absoluteString, forHTTPHeaderField: "Referer")
         request.setValue(appIdentityURL.absoluteString, forHTTPHeaderField: "Origin")

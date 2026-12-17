@@ -317,6 +317,7 @@ extension AdaptiveMediaView {
     case .html:
       return true
     case .url(let url):
+      guard WebNavigationGuard.securePageURL(url) != nil else { return false }
       return URLClassifier.isDedicatedEmbedURL(url)
         || (SocialURLHeuristics.isInstagramHost(url)
           && SocialURLHeuristics.instagramPostID(from: url) != nil)

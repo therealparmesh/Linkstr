@@ -1,10 +1,46 @@
 import Foundation
 
 enum WebNavigationGuard {
-  private static let allowedSchemes = Set(["http", "https", "about", "data", "blob"])
+  // Older shared links may still use HTTP. Upgrade the initial request, never a redirect.
+  static func securePageURL(_ url: URL) -> URL? {
+    if isHTTPS(url) { return url.port == nil || url.port == 443 ? url : nil }
+    guard url.scheme?.lowercased() == "http", url.port == nil || url.port == 80,
+      var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+    else { return nil }
+    components.scheme = "https"
+    components.port = nil
+    return components.url.flatMap { isHTTPS($0) ? $0 : nil }
+  }
 
-  static func allowsNavigation(to url: URL) -> Bool {
-    guard let scheme = url.scheme?.lowercased() else { return false }
-    return allowedSchemes.contains(scheme)
+  private static func isHTTPS(_ url: URL) -> Bool {
+    url.scheme?.lowercased() == "https" && url.host?.isEmpty == false
+      && url.user == nil && url.password == nil
+  }
+
+  static func allowsSubframe(_ url: URL) -> Bool {
+    // Official widgets create cross-origin frames and local media documents.
+    isHTTPS(url) || url.absoluteString == "about:blank" || url.absoluteString == "about:srcdoc"
+      || url.scheme == "blob" || url.scheme == "data"
+  }
+
+  static func allowsPage(_ url: URL, from source: URL) -> Bool {
+    guard isHTTPS(url), url.port == nil || url.port == 443 else { return false }
+    if url.host?.lowercased() == source.host?.lowercased() { return true }
+    switch URLClassifier.classify(source) {
+    case .generic, .telegram: return false
+    case .twitter:
+      // Mirrors can redirect to X, but an X page must not trust a mirror.
+      return SocialURLHeuristics.isOfficialTwitterHost(url)
+    case let provider: return URLClassifier.classify(url) == provider
+    }
+  }
+
+  // Media may use a new CDN. Reject IP literals and local names in fallback results.
+  static func allowsMedia(_ url: URL) -> Bool {
+    guard isHTTPS(url), let host = SocialURLHeuristics.normalizedHost(for: url),
+      LinkstrURLValidator.hasValidDomainLabels(host),
+      let suffix = host.split(separator: ".").last, suffix.first?.isLetter == true
+    else { return false }
+    return suffix != "local" && suffix != "localhost" && !SocialURLHeuristics.hostMatches(host, domain: "home.arpa")
   }
 }

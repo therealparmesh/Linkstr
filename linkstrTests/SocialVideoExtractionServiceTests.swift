@@ -16,6 +16,40 @@ final class SocialVideoExtractionServiceTests: XCTestCase {
     XCTAssertEqual(try Data(contentsOf: file), contents)
   }
 
+  func testFallbackAcceptsNewMediaDomainsButRejectsUnsafeDestinations() throws {
+    let first = "https://new-edge.example.org:8443/clip.mp4?signature=a%2Fb%3D"
+    let second = "https://new-edge.example.org:8443/clip.mp4?signature=A%2Fb%3D"
+    let html = [first, first, "https://localhost/clip.mp4", second].joined(separator: " ")
+    XCTAssertEqual(SocialVideoExtractionService.fallbackMediaURLs(in: html).map(\.absoluteString), [first, second])
+    for raw in [
+      "http://video.xx.fbcdn.net/video.mp4", "https://user@cdn.example.org/video.mp4",
+      "file:///private/video.mp4",
+      "https://127.0.0.1/video.mp4", "https://[::1]/video.mp4", "https://192.168.1.1/video.mp4",
+      "https://localhost/video.mp4", "https://cdn.localhost./video.mp4", "https://device.local/video.mp4",
+      "https://router.home.arpa/video.mp4"
+    ] {
+      XCTAssertFalse(WebNavigationGuard.allowsMedia(try XCTUnwrap(URL(string: raw))), raw)
+    }
+  }
+
+  func testMediaHeadersOmitPrivateLinkDetailsWithoutChangingSignedPlaybackURL() throws {
+    let source = try XCTUnwrap(URL(string: "https://example.com:9443/private%2Fpost?share=secret#note"))
+    let clip = try XCTUnwrap(URL(string: "https://cdn.example.com/file.mp4?signature=abc"))
+    let localClip = try XCTUnwrap(URL(string: "https://example.com:9443/file.mp4"))
+    let otherPort = try XCTUnwrap(URL(string: "https://example.com/file.mp4"))
+    let result = SocialVideoExtractionService.shared.resolvePlayableMedia(
+      from: [clip, localClip, otherPort], sourceURL: source, userAgent: "test", cookies: []
+    )
+    guard case .ready(let candidates) = result else { return XCTFail("Expected a playable clip") }
+    let media = try XCTUnwrap(candidates.first)
+    XCTAssertEqual(media.playbackURL, clip)
+    XCTAssertEqual(
+      candidates.compactMap { $0.headers["Referer"] },
+      ["https://example.com:9443/", "https://example.com:9443/private%2Fpost", "https://example.com:9443/"]
+    )
+    XCTAssertEqual(media.headers["Origin"], "https://example.com:9443")
+  }
+
   func testGenericMediaDoesNotUseProviderIdentityRules() throws {
     let sourceURL = try XCTUnwrap(URL(string: "https://example.com/video/12345678"))
     let candidateURL = try XCTUnwrap(

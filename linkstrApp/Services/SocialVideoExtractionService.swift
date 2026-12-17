@@ -250,9 +250,16 @@ extension SocialVideoExtractionService {
       "Accept": "*/*"
     ]
 
-    headers["Referer"] = sourcePageURL.absoluteString
+    // Keep the path for same-origin playback. Never forward share parameters or fragments.
     if let scheme = sourcePageURL.scheme, let host = sourcePageURL.host {
-      headers["Origin"] = "\(scheme)://\(host)"
+      let port = sourcePageURL.port.map { ":\($0)" } ?? ""
+      let origin = "\(scheme)://\(host)\(port)"
+      headers["Origin"] = origin
+      let sameOrigin =
+        scheme.lowercased() == "https" && host.lowercased() == mediaURL.host?.lowercased()
+        && (sourcePageURL.port ?? 443) == (mediaURL.port ?? 443)
+      let path = sameOrigin ? sourcePageURL.path(percentEncoded: true) : "/"
+      headers["Referer"] = origin + (path.isEmpty ? "/" : path)
     }
 
     guard let mediaHost = mediaURL.host?.lowercased() else {

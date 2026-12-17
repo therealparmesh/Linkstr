@@ -4,6 +4,34 @@ import XCTest
 @testable import linkstr
 
 final class EmbeddedWebLifetimeTests: XCTestCase {
+  func testEmbedAcceptsProviderRedirectsAndKeepsThirdPartyFramesOutOfTheMainPage() throws {
+    let source = try XCTUnwrap(URL(string: "http://m.facebook.com:80/plugins/video.php?href=post"))
+    XCTAssertEqual(
+      WebNavigationGuard.securePageURL(source)?.absoluteString, "https://m.facebook.com/plugins/video.php?href=post"
+    )
+    let embed = EmbeddedWebSource.url(source)
+    let redirected = try XCTUnwrap(URL(string: "https://www.facebook.com/plugins/video.php"))
+    XCTAssertTrue(embed.allowsNavigation(to: redirected, isMainFrame: true))
+    let widget = try XCTUnwrap(URL(string: "https://platform.twitter.com/embed/Tweet.html"))
+    XCTAssertTrue(embed.allowsNavigation(to: widget, isMainFrame: false))
+    XCTAssertFalse(embed.allowsNavigation(to: widget, isMainFrame: true))
+    for raw in [
+      "http://m.facebook.com/", "https://facebook.com.example.org/", "https://user@facebook.com/",
+      "https://www.facebook.com:8443/", "data:text/html,other", "file:///private/example", "linkstr://post"
+    ] {
+      XCTAssertFalse(embed.allowsNavigation(to: try XCTUnwrap(URL(string: raw)), isMainFrame: true), raw)
+    }
+  }
+
+  func testFallbackAllowsXRedirectsWithoutTrustingThirdPartyMirrors() throws {
+    let old = try XCTUnwrap(URL(string: "https://twitter.com/user/status/123"))
+    let current = try XCTUnwrap(URL(string: "https://x.com/user/status/123"))
+    let mirror = try XCTUnwrap(URL(string: "https://fixupx.com/user/status/123"))
+    XCTAssertTrue(WebNavigationGuard.allowsPage(current, from: old))
+    XCTAssertTrue(WebNavigationGuard.allowsPage(current, from: mirror))
+    XCTAssertFalse(WebNavigationGuard.allowsPage(mirror, from: current))
+  }
+
   @MainActor
   func testEmbedLinksOpenExternallyWithoutReplacingDocument() async throws {
     let coordinator = EmbeddedWebView.Coordinator()
@@ -12,12 +40,21 @@ final class EmbeddedWebLifetimeTests: XCTestCase {
     let webView = WKWebView(frame: .zero, configuration: configuration)
     webView.uiDelegate = coordinator
     webView.navigationDelegate = coordinator
-    await loadEmbedFixture(
-      """
+    let base = try XCTUnwrap(URL(string: "https://telegram.org"))
+    let document = """
+      <body class="linkstr-embed-ready">
       <a id="profile" href="https://example.org/profile">profile</a>
       <button id="popup" onclick="window.open('https://example.org/popup')">open post</button>
       <iframe srcdoc="<a id='quote' target='_blank' href='https://example.org/quote'>quote</a>"></iframe>
-      """, in: webView)
+      </body>
+      """
+    coordinator.source = .html(document: document, baseURL: base)
+    let ready = expectation(description: "widget loads with the provider base URL")
+    coordinator.onContentReadyChange = { if $0 { ready.fulfill() } }
+    webView.loadHTMLString(document, baseURL: base)
+    await fulfillment(of: [ready], timeout: 5)
+    let initialURL = try XCTUnwrap(webView.url)
+    XCTAssertEqual(initialURL.host, base.host)
     for id in ["profile", "quote", "popup"] {
       let opened = expectation(description: "opens the tapped link")
       coordinator.openLink = { url in
@@ -28,7 +65,7 @@ final class EmbeddedWebLifetimeTests: XCTestCase {
       _ = try await webView.evaluateJavaScript("\(doc).getElementById('\(id)').click(); true")
       await fulfillment(of: [opened], timeout: 3)
     }
-    XCTAssertEqual(webView.url?.absoluteString, "about:blank")
+    XCTAssertEqual(webView.url, initialURL)
   }
 
   @MainActor

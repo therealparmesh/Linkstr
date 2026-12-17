@@ -35,11 +35,6 @@
 	<false/>
 	<key>LinkstrPushServiceBaseURL</key>
 	<string>$(LINKSTR_PUSH_SERVICE_BASE_URL)</string>
-	<key>NSAppTransportSecurity</key>
-	<dict>
-		<key>NSAllowsArbitraryLoadsInWebContent</key>
-		<true/>
-	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>use the camera to scan a contact’s public key.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

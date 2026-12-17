@@ -47,9 +47,12 @@ enum SocialURLHeuristics {
     hostMatches(url, domain: "rumble.com") || hostMatches(url, domain: "rumble.video")
   }
 
+  static func isOfficialTwitterHost(_ url: URL) -> Bool {
+    hostMatches(url, domain: "x.com") || hostMatches(url, domain: "twitter.com")
+  }
+
   static func isTwitterHost(_ url: URL) -> Bool {
-    hostMatches(url, domain: "x.com")
-      || hostMatches(url, domain: "twitter.com")
+    isOfficialTwitterHost(url)
       || hostMatches(url, domain: "fixupx.com")
       || hostMatches(url, domain: "fxtwitter.com")
       || hostMatches(url, domain: "vxtwitter.com")

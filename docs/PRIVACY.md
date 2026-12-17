@@ -114,6 +114,8 @@ If an iOS system backup restores encrypted local app data without the matching l
 
 When you share or open links from third-party platforms such as TikTok, Instagram, Facebook, YouTube, X, Telegram, or Rumble, those providers may receive standard network metadata such as your IP address, user agent, and request timing. Their own terms and privacy policies apply.
 
+Embedded players can store website data, including cookies, between app launches. Hidden web views used to find videos have their own temporary storage. Both visible and hidden TikTok players receive linkstr’s public project URL as the referrer. For native video streams, linkstr omits query parameters and fragments from the referrer and sends the post path only to the same origin.
+
 Downloaded media from those providers is stored locally on your device only, unless you save it to Photos or a Files location via the share sheet.
 
 ## Data retention

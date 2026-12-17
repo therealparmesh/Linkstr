@@ -81,7 +81,7 @@ Touch and hold an emoji with a count in the viewer or at the top of the picker t
 
 For a long list, slide up a little and hold still. The names keep scrolling. Slide farther up to go faster. Move back down slowly to pause, then keep moving down to reverse. Lift your finger to hide the list without changing your reaction.
 
-To see everyone’s reactions, expand the caption or touch and hold a post in the post list and choose **view reactions**. Long lists, notes, and descriptions scroll inside the panel while the collapse and playback controls stay reachable.
+To see everyone’s reactions, expand the caption in the viewer. Long lists, notes, and descriptions scroll inside the panel while the collapse and playback controls stay reachable.
 
 ### Share a link
 

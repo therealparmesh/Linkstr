@@ -350,6 +350,7 @@ Instagram audio pages, Facebook video collections and other non-video pages open
 #### Playback behavior
 
 - For extraction-preferred providers, local playback is attempted first with controls to use the embed or open the post in a browser while it prepares.
+- Instagram discovery checks the requested post before using page metadata. If a page supplies only unusable streams, discovery tries the next source. The fallback skips videos identified as belonging only to other posts. Instagram can still require sign-in or restrict playback in its web view.
 - Confirmed photo-only Instagram posts skip slow local video probing and use Instagram's swipeable mobile web view.
 - Provider embeds decide which post audio is available; linkstr does not separately extract audio-only media.
 - If a remote playback stream fails after its download completes, playback tries the downloaded copy. Without a completed copy, it tries the next available stream before falling back to embed mode. A downloaded file that fails playback is discarded even if other posts reference it, so retry can download a fresh copy.

@@ -73,7 +73,8 @@ final class SocialVideoExtractionService: NSObject {
   ) -> ExtractionState? {
     let viable = candidates.filter { url in
       guard url.scheme?.lowercased() == "https" else { return false }
-      guard !isKnownBadCandidate(url) else { return false }
+      let asset = assetTokenText(url, sourceURL: sourceURL)
+      guard !Self.blockedVisualAssetTokens.contains(where: asset.contains) else { return false }
       return matchesSourceIdentity(url, sourceURL: sourceURL)
     }
     guard !viable.isEmpty else { return nil }
@@ -147,7 +148,7 @@ final class SocialVideoExtractionService: NSObject {
     score += cdnHostScore(value: value, host: host)
     score += sourceHostBonus(host: host, sourceURL: sourceURL)
     score += providerIDScore(url: url, value: value, host: host, sourceURL: sourceURL)
-    score += negativeSignalScore(value: value, host: host)
+    score += negativeSignalScore(value: assetTokenText(url, sourceURL: sourceURL), host: host)
     return score
   }
 
@@ -232,9 +233,11 @@ extension SocialVideoExtractionService {
     return score
   }
 
-  private func isKnownBadCandidate(_ url: URL) -> Bool {
+  private func assetTokenText(_ url: URL, sourceURL: URL) -> String {
+    // Instagram's opaque signatures can contain words like "init" by chance.
     let value = url.absoluteString.lowercased()
-    return Self.blockedVisualAssetTokens.contains(where: value.contains)
+    guard SocialURLHeuristics.isInstagramHost(sourceURL) else { return value }
+    return String(value.prefix { $0 != "?" && $0 != "#" })
   }
 
   // MARK: - Header construction

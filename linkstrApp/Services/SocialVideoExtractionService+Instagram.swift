@@ -1,11 +1,5 @@
 import Foundation
 
-private struct InstagramPageMediaSummary {
-  let videoURLs: [URL]
-  let mediaKind: SocialPostHTMLParser.InstagramMediaKind
-  let confirmsNoVideo: Bool
-}
-
 extension SocialVideoExtractionService {
   func extractFromInstagram(
     sourceURL: URL,
@@ -17,39 +11,43 @@ extension SocialVideoExtractionService {
       return nil
     }
 
-    let pageSummary = await instagramPageMediaSummary(
-      from: sourceURL,
-      expectedPostID: postID,
-      budget: budget
-    )
-    let ranked = rankCandidates(pageSummary.videoURLs, sourceURL: sourceURL)
-    if let resolved = resolvePlayableMedia(
-      from: ranked,
-      sourceURL: sourceURL,
-      userAgent: Self.mobileUserAgent,
-      cookies: []
-    ) {
-      return resolved
-    }
-
-    if pageSummary.confirmsNoVideo {
-      return .noVideo
-    }
-
-    if budget.permitsAttempt {
-      let state = await extractViaGenericSniff(
+    func resolve(_ urls: [URL]) -> ExtractionState? {
+      resolvePlayableMedia(
+        from: rankCandidates(urls, sourceURL: sourceURL),
         sourceURL: sourceURL,
-        budget: budget
+        userAgent: Self.mobileUserAgent,
+        cookies: []
       )
-      if case .ready = state {
-        return state
-      }
     }
 
-    if pageSummary.mediaKind == .nonVideo {
-      return .noVideo
+    var mediaKind = SocialPostHTMLParser.InstagramMediaKind.unknown
+    for userAgent in [Self.mobileUserAgent, Self.desktopUserAgent] where budget.permitsAttempt {
+      guard let page = await SocialMediaPageLoader.loadForDiscovery(sourceURL, userAgent: userAgent),
+        let html = page.html
+      else { continue }
+
+      let urls = Self.extractInstagramPageVideoURLs(
+        fromHTML: html, expectedPostID: postID, relativeTo: page.finalURL)
+      if let result = resolve(urls) { return result }
+      let kind = SocialPostHTMLParser.instagramMediaKind(from: html)
+      if kind != .unknown { mediaKind = kind }
     }
-    return .cannotExtract("could not find a usable video stream for this post.")
+
+    if budget.permitsAttempt,
+      let embedURL = SocialURLHeuristics.instagramCanonicalURL(for: sourceURL)?.appendingPathComponent("embed"),
+      let page = await SocialMediaPageLoader.loadForDiscovery(embedURL, userAgent: Self.mobileUserAgent),
+      let html = page.html,
+      let summary = Self.extractInstagramEmbedMediaSummary(
+        fromHTML: html, expectedPostID: postID, relativeTo: page.finalURL)
+    {
+      if let result = resolve(summary.videoURLs) { return result }
+      if summary.mediaKind == .nonVideo { return .noVideo }
+      if summary.mediaKind == .video { mediaKind = .video }
+    }
+
+    let fallback = await extractViaGenericSniff(sourceURL: sourceURL, budget: budget)
+    if case .cannotExtract = fallback, mediaKind == .nonVideo { return .noVideo }
+    return fallback
   }
 
   func instagramIDScore(
@@ -66,128 +64,38 @@ extension SocialVideoExtractionService {
 
   // MARK: - Instagram page
 
-  private func instagramPageMediaSummary(
-    from pageURL: URL,
-    expectedPostID: String,
-    budget: MediaDiscoveryBudget
-  ) async -> InstagramPageMediaSummary {
-    var mediaKind = SocialPostHTMLParser.InstagramMediaKind.unknown
-
-    for userAgent in [Self.mobileUserAgent, Self.desktopUserAgent] {
-      guard budget.permitsAttempt else { break }
-      guard
-        let summary = await loadInstagramPageSummary(
-          from: pageURL,
-          expectedPostID: expectedPostID,
-          userAgent: userAgent
-        )
-      else { continue }
-      if summary.mediaKind != .unknown {
-        mediaKind = summary.mediaKind
-      }
-      if !summary.videoURLs.isEmpty {
-        return summary
-      }
-    }
-
-    if budget.permitsAttempt,
-      let embedSummary = await loadInstagramEmbedSummary(
-        from: pageURL,
-        expectedPostID: expectedPostID
-      )
-    {
-      if !embedSummary.videoURLs.isEmpty || embedSummary.confirmsNoVideo {
-        return embedSummary
-      }
-      if embedSummary.mediaKind != .unknown {
-        mediaKind = embedSummary.mediaKind
-      }
-    }
-
-    return InstagramPageMediaSummary(
-      videoURLs: [],
-      mediaKind: mediaKind,
-      confirmsNoVideo: false
-    )
-  }
-
-  private func loadInstagramPageSummary(
-    from pageURL: URL,
-    expectedPostID: String,
-    userAgent: String
-  ) async -> InstagramPageMediaSummary? {
-    guard let page = await SocialMediaPageLoader.load(pageURL, userAgent: userAgent),
-      let html = page.html
-    else { return nil }
-
-    let matchesExpectedPost =
-      SocialURLHeuristics.instagramPostID(from: page.finalURL) == expectedPostID
-    let mediaKind =
-      matchesExpectedPost
-      ? SocialPostHTMLParser.instagramMediaKind(from: html)
-      : .unknown
-    var videoURLs = Self.extractInstagramPageVideoURLs(
-      fromHTML: html,
-      expectedPostID: expectedPostID
-    )
-    if matchesExpectedPost {
-      var seen = Set(videoURLs.map { $0.absoluteString.lowercased() })
-      for url in Self.extractOGVideoURLs(fromHTML: html)
-      where seen.insert(url.absoluteString.lowercased()).inserted {
-        videoURLs.append(url)
-      }
-    }
-    return InstagramPageMediaSummary(
-      videoURLs: videoURLs,
-      mediaKind: mediaKind,
-      confirmsNoVideo: false
-    )
-  }
-
-  private func loadInstagramEmbedSummary(
-    from pageURL: URL,
-    expectedPostID: String
-  ) async -> InstagramPageMediaSummary? {
-    guard
-      let embedURL = SocialURLHeuristics.instagramCanonicalURL(for: pageURL)?
-        .appendingPathComponent("embed"),
-      embedURL != pageURL,
-      let page = await SocialMediaPageLoader.load(embedURL, userAgent: Self.mobileUserAgent),
-      let html = page.html,
-      let summary = Self.extractInstagramEmbedMediaSummary(
-        fromHTML: html,
-        expectedPostID: expectedPostID
-      )
-    else { return nil }
-
-    return InstagramPageMediaSummary(
-      videoURLs: summary.videoURLs,
-      mediaKind: summary.mediaKind,
-      confirmsNoVideo: summary.mediaKind == .nonVideo
-    )
-  }
-
   static func extractInstagramPageVideoURLs(
-    fromHTML html: String,
-    expectedPostID: String
+    fromHTML html: String, expectedPostID: String, relativeTo pageURL: URL? = nil
   ) -> [URL] {
-    var rawURLs: [String] = []
+    let videos = instagramVideoStrings(in: html, matching: { $0 == expectedPostID })
+    return pageVideoURLs(videos + ogVideoStrings(in: html), relativeTo: pageURL)
+  }
 
+  // Generic scanning loses the post enclosing each URL. Exclude known recommendations
+  // while keeping opaque CDN URLs and children of the requested carousel.
+  static func relatedInstagramVideos(in html: String, pageURL: URL) -> Set<URL> {
+    guard let postID = SocialURLHeuristics.instagramPostID(from: pageURL) else { return [] }
+    let related = instagramVideoStrings(in: html, matching: { $0 != postID })
+    guard !related.isEmpty else { return [] }
+    let requested = extractInstagramPageVideoURLs(fromHTML: html, expectedPostID: postID, relativeTo: pageURL)
+    return Set(pageVideoURLs(related, relativeTo: pageURL)).subtracting(requested)
+  }
+
+  private static func instagramVideoStrings(in html: String, matching matches: (String) -> Bool) -> [String] {
+    var rawURLs: [String] = []
     for script in HTMLScriptContentScanner.contents(in: html) {
       guard let data = script.data(using: .utf8),
         let json = try? JSONSerialization.jsonObject(with: data)
-      else {
-        continue
-      }
-
-      rawURLs.append(contentsOf: instagramVideoURLStrings(in: json, expectedPostID: expectedPostID))
+      else { continue }
+      rawURLs.append(contentsOf: instagramVideoURLStrings(in: json, matching: matches))
     }
-    return normalizedInstagramVideoURLs(from: rawURLs)
+    return rawURLs
   }
 
   static func extractInstagramEmbedMediaSummary(
     fromHTML html: String,
-    expectedPostID: String
+    expectedPostID: String,
+    relativeTo pageURL: URL? = nil
   ) -> (
     videoURLs: [URL], mediaKind: SocialPostHTMLParser.InstagramMediaKind
   )? {
@@ -215,9 +123,7 @@ extension SocialVideoExtractionService {
           postID == expectedPostID
         {
           return (
-            normalizedInstagramVideoURLs(
-              from: instagramVideoURLStrings(inVerifiedMedia: media)
-            ),
+            pageVideoURLs(instagramVideoURLStrings(inVerifiedMedia: media), relativeTo: pageURL),
             instagramMediaKind(inVerifiedMedia: media)
           )
         }
@@ -263,19 +169,6 @@ extension SocialVideoExtractionService {
     return .unknown
   }
 
-  private static func normalizedInstagramVideoURLs(from rawURLs: [String]) -> [URL] {
-    var seen = Set<String>()
-    return rawURLs.compactMap { rawURL in
-      let decoded = HTMLTextDecoder.decodeHTMLEntities(rawURL)
-      let key = decoded.lowercased()
-      guard key.hasPrefix("https://"),
-        isLikelyMediaURLString(key),
-        seen.insert(key).inserted
-      else { return nil }
-      return URL(string: decoded)
-    }
-  }
-
   private static func instagramSidecarVideoFlags(in media: [String: Any]) -> [Bool] {
     guard let sidecar = media["edge_sidecar_to_children"] as? [String: Any],
       let edges = sidecar["edges"] as? [[String: Any]],
@@ -289,24 +182,24 @@ extension SocialVideoExtractionService {
 
   private static func instagramVideoURLStrings(
     in value: Any,
-    expectedPostID: String
+    matching matches: (String) -> Bool
   ) -> [String] {
     if let dictionary = value as? [String: Any] {
       let postID = (dictionary["code"] as? String) ?? (dictionary["shortcode"] as? String)
-      if postID == expectedPostID {
+      if let postID, matches(postID) {
         let urls = instagramVideoURLStrings(inVerifiedMedia: dictionary)
         if !urls.isEmpty {
           return urls
         }
       }
       return dictionary.values.flatMap {
-        instagramVideoURLStrings(in: $0, expectedPostID: expectedPostID)
+        instagramVideoURLStrings(in: $0, matching: matches)
       }
     }
 
     if let array = value as? [Any] {
       return array.flatMap {
-        instagramVideoURLStrings(in: $0, expectedPostID: expectedPostID)
+        instagramVideoURLStrings(in: $0, matching: matches)
       }
     }
     return []
@@ -339,33 +232,17 @@ extension SocialVideoExtractionService {
 
   // MARK: - Open Graph video extraction
 
-  /// Parses `og:video`, `og:video:url`, and `og:video:secure_url` meta tags,
-  /// decodes HTML entities in the extracted URL, and returns all valid URLs.
   static func extractOGVideoURLs(fromHTML html: String) -> [URL] {
+    pageVideoURLs(ogVideoStrings(in: html))
+  }
+
+  private static func ogVideoStrings(in html: String) -> [String] {
     let videoProperties = Set(["og:video", "og:video:url", "og:video:secure_url"])
-    var seen = Set<String>()
-    var urls: [URL] = []
-
-    for attributes in HTMLTagAttributeScanner.attributes(inTagsNamed: "meta", html: html) {
-      guard
-        let property = attributes["property"]?
-          .trimmingCharacters(in: .whitespacesAndNewlines)
-          .lowercased(),
-        videoProperties.contains(property),
-        let raw = attributes["content"]
-      else { continue }
-
-      let decoded = HTMLTextDecoder.decodeHTMLEntities(raw)
-      let lower = decoded.lowercased()
-
-      guard isLikelyMediaURLString(lower),
-        seen.insert(lower).inserted,
-        let url = URL(string: decoded)
-      else { continue }
-
-      urls.append(url)
+    return HTMLTagAttributeScanner.attributes(inTagsNamed: "meta", html: html).compactMap { attributes in
+      guard let property = attributes["property"]?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+        videoProperties.contains(property)
+      else { return nil }
+      return attributes["content"]
     }
-
-    return urls
   }
 }

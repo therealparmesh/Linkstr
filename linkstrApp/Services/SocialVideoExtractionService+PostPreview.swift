@@ -63,26 +63,11 @@ actor SocialPostResolutionService {
   // MARK: - Instagram
 
   private func fetchInstagramPreview(for sourceURL: URL) async -> SocialPostPreview? {
-    guard let canonicalURL = SocialURLHeuristics.instagramCanonicalURL(for: sourceURL)
+    guard let canonicalURL = SocialURLHeuristics.instagramCanonicalURL(for: sourceURL),
+      let page = await SocialMediaPageLoader.loadForDiscovery(canonicalURL, userAgent: userAgent),
+      let html = page.html
     else { return nil }
-
-    var request = URLRequest(url: canonicalURL)
-    request.httpMethod = "GET"
-    request.timeoutInterval = SocialVideoTimingDefaults.requestTimeout
-    request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-    request.setValue("text/html", forHTTPHeaderField: "Accept")
-
-    do {
-      let (data, response) = try await URLSession.shared.data(for: request)
-      guard let httpResponse = response as? HTTPURLResponse,
-        (200..<300).contains(httpResponse.statusCode),
-        let html = String(data: data, encoding: .utf8)
-      else { return nil }
-
-      return SocialPostHTMLParser.instagramPreview(from: html)
-    } catch {
-      return nil
-    }
+    return SocialPostHTMLParser.instagramPreview(from: html)
   }
 
   // MARK: - Facebook

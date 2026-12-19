@@ -191,6 +191,7 @@
 		C75C88F1150E9DA9836AB7D1 /* NostrEventDecoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA9C0576DFDE0DEC93F2CB1D /* NostrEventDecoder.swift */; };
 		CCFD70AEC9125D06D7915570 /* SocialVideoExtractionService+FacebookHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3DBA0F43BC447999170CCB7 /* SocialVideoExtractionService+FacebookHelpers.swift */; };
 		D16CCD9A6508E705335A3142 /* PushAPIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CD43DF41F40C87E2C71E160 /* PushAPIClient.swift */; };
+		D1F7F4FB19E2215F84E9FF3A /* SocialVideoExtractionServiceTests+Instagram.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52DAA40AE1CDC58E6C2AF71A /* SocialVideoExtractionServiceTests+Instagram.swift */; };
 		D1FAC8A88DE4CE82C79FDEF4 /* SocialVideoExtractionService+HTMLParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CB0456B3E2266F228445EDF /* SocialVideoExtractionService+HTMLParser.swift */; };
 		D20828F6D4A31992E0F1F19B /* AppSession+Sessions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23404A221A48DEE4B14E732E /* AppSession+Sessions.swift */; };
 		D44E757EB06403733019485B /* FollowRelationshipEntity.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5E2366EF19C7FECF60AD6B9 /* FollowRelationshipEntity.swift */; };
@@ -357,6 +358,7 @@
 		4FBCB838B5C8AA8899B5733C /* AdaptiveMediaView+Presentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AdaptiveMediaView+Presentation.swift"; sourceTree = "<group>"; };
 		51D22759B15F10BC71019415 /* LinkstrEmojiPickerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkstrEmojiPickerSheet.swift; sourceTree = "<group>"; };
 		51FEEF04D8001BBF96F01FBB /* AppSession+Backup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppSession+Backup.swift"; sourceTree = "<group>"; };
+		52DAA40AE1CDC58E6C2AF71A /* SocialVideoExtractionServiceTests+Instagram.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SocialVideoExtractionServiceTests+Instagram.swift"; sourceTree = "<group>"; };
 		534C61A47169A3D9565A8709 /* ManagedLocalFileScopeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagedLocalFileScopeTests.swift; sourceTree = "<group>"; };
 		569D4B12174F9BA837F6A3AE /* LinkstrPostPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkstrPostPreview.swift; sourceTree = "<group>"; };
 		5706DE74EAC8D4C83F889108 /* AppSession+Contacts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppSession+Contacts.swift"; sourceTree = "<group>"; };
@@ -884,6 +886,7 @@
 				0F782DBDB4E00A8AAD0F089D /* SocialPostParserTests+Facebook.swift */,
 				018EF7FE363C253BA3B1E859 /* SocialPostParserTests+TikTok.swift */,
 				CA40A356B1060651B3B3C3CC /* SocialVideoExtractionServiceTests.swift */,
+				52DAA40AE1CDC58E6C2AF71A /* SocialVideoExtractionServiceTests+Instagram.swift */,
 				7BC3F9C664E5CBF6B8BE7AFA /* TelegramPostTests.swift */,
 				AFAAB973AAAA0912756DDAF5 /* URLClassifierTests.swift */,
 				4A75F6B611B4862EFCC27D49 /* VideoCacheTests.swift */,
@@ -1282,6 +1285,7 @@
 				5D0A2FD736C609CB1D6E6647 /* SocialPostParserTests+Facebook.swift in Sources */,
 				7C7B8D415E99DEED49FA84A8 /* SocialPostParserTests+TikTok.swift in Sources */,
 				E7EF6C2EE6939C035928BC94 /* SocialPostParserTests.swift in Sources */,
+				D1F7F4FB19E2215F84E9FF3A /* SocialVideoExtractionServiceTests+Instagram.swift in Sources */,
 				8D290EFA71ECBCEBE812B8F9 /* SocialVideoExtractionServiceTests.swift in Sources */,
 				36E8567EAE1A6BC0835427E1 /* TelegramPostTests.swift in Sources */,
 				2C760A1729F3DB232FFA2B38 /* URLClassifierTests.swift in Sources */,

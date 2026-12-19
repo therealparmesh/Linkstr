@@ -13,6 +13,21 @@ struct MediaDiscoveryBudget: Sendable {
 }
 
 extension SocialVideoExtractionService {
+  static func pageVideoURLs(
+    _ values: [String], relativeTo pageURL: URL? = nil, excluding related: Set<URL> = []
+  ) -> [URL] {
+    // Fold case only for format detection. A path or signature may be case-sensitive.
+    var seen = related
+    return values.compactMap { value in
+      let decoded = HTMLTextDecoder.decodeHTMLEntities(value)
+      guard isLikelyMediaURLString(decoded.lowercased()),
+        let url = URL(string: decoded, relativeTo: pageURL)?.absoluteURL,
+        WebNavigationGuard.allowsMedia(url), seen.insert(url).inserted
+      else { return nil }
+      return url
+    }
+  }
+
   func extractPlayableMedia(from sourceURL: URL) async -> ExtractionState {
     let sourceURLString = sourceURL.absoluteString.lowercased()
     if URLClassifier.isDirectVideoURL(sourceURL) || Self.isLikelyMediaURLString(sourceURLString),

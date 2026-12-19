@@ -12,11 +12,11 @@ extension SocialVideoExtractionService {
     for userAgent in [Self.mobileUserAgent, Self.desktopUserAgent] {
       guard budget.permitsAttempt else { break }
 
-      let scrapeCandidates = await scrapeMediaURLsFromPage(
+      let page = await scrapeMediaURLsFromPage(
         sourceURL: sourceURL, userAgent: userAgent)
 
-      if !scrapeCandidates.isEmpty {
-        let ranked = rankCandidates(scrapeCandidates, sourceURL: sourceURL)
+      if !page.candidates.isEmpty {
+        let ranked = rankCandidates(page.candidates, sourceURL: sourceURL)
         if let resolved = resolvePlayableMedia(
           from: ranked,
           sourceURL: sourceURL,
@@ -28,7 +28,9 @@ extension SocialVideoExtractionService {
       }
 
       guard budget.permitsAttempt else { break }
-      let sniffResult = await MediaCandidateCollector(sourceURL: sourceURL, userAgent: userAgent).collect()
+      let sniffResult = await MediaCandidateCollector(
+        sourceURL: sourceURL, userAgent: userAgent, excluding: page.related
+      ).collect()
       let rankedCandidates = rankCandidates(sniffResult.urls, sourceURL: sourceURL)
       if let resolved = resolvePlayableMedia(
         from: rankedCandidates,
@@ -43,39 +45,37 @@ extension SocialVideoExtractionService {
     return unavailable
   }
 
-  private func scrapeMediaURLsFromPage(sourceURL: URL, userAgent: String) async -> [URL] {
-    guard
-      let page = await SocialMediaPageLoader.load(
-        sourceURL, userAgent: userAgent,
-        stoppingAtRedirectThat: { !WebNavigationGuard.allowsPage($0, from: sourceURL) }
-      ), let html = page.html
-    else { return [] }
-    return Self.fallbackMediaURLs(in: html)
+  private func scrapeMediaURLsFromPage(
+    sourceURL: URL, userAgent: String
+  ) async -> (candidates: [URL], related: Set<URL>) {
+    guard let page = await SocialMediaPageLoader.loadForDiscovery(sourceURL, userAgent: userAgent),
+      let html = page.html
+    else { return ([], []) }
+    let related =
+      SocialURLHeuristics.isInstagramHost(sourceURL)
+      ? Self.relatedInstagramVideos(in: html, pageURL: page.finalURL) : []
+    return (Self.fallbackMediaURLs(in: html, excluding: related), related)
   }
 
-  static func fallbackMediaURLs(in text: String) -> [URL] {
+  static func fallbackMediaURLs(in text: String, excluding related: Set<URL> = []) -> [URL] {
     let html = unescapeJSONStringLiterals(text)
     let regex = try? NSRegularExpression(pattern: #"https://[^"'\s<]+"#)
     guard let regex else { return [] }
     let nsRange = NSRange(html.startIndex..., in: html)
     let matches = regex.matches(in: html, range: nsRange)
 
-    var urls: [URL] = []
-    var seen = Set<String>()
-
-    for match in matches {
-      guard let range = Range(match.range, in: html) else { continue }
-      var candidate = String(html[range]).trimmingCharacters(
-        in: CharacterSet(charactersIn: ")]},"))
-      candidate = HTMLTextDecoder.decodeHTMLEntities(candidate)
-      let lower = candidate.lowercased()
-      guard Self.isLikelyMediaURLString(lower), seen.insert(candidate).inserted,
-        let url = URL(string: candidate), WebNavigationGuard.allowsMedia(url)
-      else { continue }
-      urls.append(url)
+    let candidates = matches.compactMap { match -> String? in
+      guard let range = Range(match.range, in: html) else { return nil }
+      let candidate = String(html[range])
+      // Keep punctuation inside a quoted attribute or JSON string.
+      if range.lowerBound > html.startIndex, range.upperBound < html.endIndex,
+        "\"'".contains(html[range.upperBound]), html[html.index(before: range.lowerBound)] == html[range.upperBound]
+      {
+        return candidate
+      }
+      return candidate.trimmingCharacters(in: CharacterSet(charactersIn: ")]},"))
     }
-
-    return urls
+    return pageVideoURLs(candidates, excluding: related)
   }
 
   /// Decode JSON-escaped text so that embedded URLs become plain `https://…`
@@ -209,14 +209,15 @@ private final class MediaCandidateCollector: NSObject, WKNavigationDelegate, WKS
   private var continuation: CheckedContinuation<[URL], Never>?
   private var discoveryDeadlineTask: Task<Void, Never>?
   private var hasCommittedPage = false
-  private var candidateSet = Set<URL>()
+  private var candidateSet: Set<URL>
   private var candidateOrder: [URL] = []
   private var webView: WKWebView?
   private var contentController: WKUserContentController?
 
-  init(sourceURL: URL, userAgent: String) {
+  init(sourceURL: URL, userAgent: String, excluding related: Set<URL>) {
     self.sourceURL = sourceURL
     self.userAgent = userAgent
+    self.candidateSet = related
     super.init()
   }
 
@@ -346,7 +347,7 @@ private final class MediaCandidateCollector: NSObject, WKNavigationDelegate, WKS
 
   private func allowsNavigation(to url: URL, isMainFrame: Bool) -> Bool {
     if !isMainFrame { return WebNavigationGuard.allowsSubframe(url) }
-    if WebNavigationGuard.allowsPage(url, from: sourceURL) { return true }
+    if WebNavigationGuard.allowsDiscoveryPage(url, from: sourceURL) { return true }
     // Blocking a later navigation still leaves the committed page able to report video.
     if !hasCommittedPage { finish() }
     return false

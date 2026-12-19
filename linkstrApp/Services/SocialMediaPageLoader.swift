@@ -6,6 +6,16 @@ struct LoadedSocialMediaPage: Sendable {
 }
 
 enum SocialMediaPageLoader {
+  static func loadForDiscovery(_ url: URL, userAgent: String) async -> LoadedSocialMediaPage? {
+    guard
+      let page = await load(
+        url, userAgent: userAgent,
+        stoppingAtRedirectThat: { !WebNavigationGuard.allowsPage($0, from: url) }
+      ), WebNavigationGuard.allowsDiscoveryPage(page.finalURL, from: url)
+    else { return nil }
+    return page
+  }
+
   static func load(
     _ url: URL,
     userAgent: String,

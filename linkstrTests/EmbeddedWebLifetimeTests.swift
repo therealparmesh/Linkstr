@@ -38,6 +38,19 @@ final class EmbeddedWebLifetimeTests: XCTestCase {
     }
   }
 
+  func testInstagramDiscoveryStaysOnPostWhileVisiblePlayerCanShowSignIn() throws {
+    let post = try XCTUnwrap(URL(string: "https://www.instagram.com/reel/Abc123/"))
+    let same = try XCTUnwrap(URL(string: "https://m.instagram.com/p/Abc123/?l=1"))
+    let other = try XCTUnwrap(URL(string: "https://www.instagram.com/reel/abc123/"))
+    let outside = try XCTUnwrap(URL(string: "https://example.org/reel/Abc123/"))
+    let login = try XCTUnwrap(URL(string: "https://www.instagram.com/accounts/login/"))
+    XCTAssertTrue(WebNavigationGuard.allowsDiscoveryPage(same, from: post))
+    for url in [other, outside, login] {
+      XCTAssertFalse(WebNavigationGuard.allowsDiscoveryPage(url, from: post))
+    }
+    XCTAssertTrue(EmbeddedWebSource.url(post).allowsNavigation(to: login, isMainFrame: true))
+  }
+
   func testFallbackAllowsXRedirectsWithoutTrustingThirdPartyMirrors() throws {
     let old = try XCTUnwrap(URL(string: "https://twitter.com/user/status/123"))
     let current = try XCTUnwrap(URL(string: "https://x.com/user/status/123"))

@@ -43,7 +43,16 @@ enum WebNavigationGuard {
     }
   }
 
-  // Media may use a new CDN. Reject IP literals and local names in fallback results.
+  // The visible player can show login pages. Discovery must stay on the requested post.
+  static func allowsDiscoveryPage(_ url: URL, from source: URL) -> Bool {
+    guard allowsPage(url, from: source) else { return false }
+    guard SocialURLHeuristics.isInstagramHost(source),
+      let post = SocialURLHeuristics.instagramPostPath(for: source)
+    else { return true }
+    return SocialURLHeuristics.instagramPostID(from: url) == post.shortcode
+  }
+
+  // Media may use a new CDN. Reject IP literals and local names in discovered URLs.
   static func allowsMedia(_ url: URL) -> Bool {
     guard isHTTPS(url), let host = SocialURLHeuristics.normalizedHost(for: url),
       LinkstrURLValidator.hasValidDomainLabels(host),
